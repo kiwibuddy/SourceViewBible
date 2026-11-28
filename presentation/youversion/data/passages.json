@@ -1,0 +1,625 @@
+{
+ "mat4": [
+  {
+   "speaker": "The Narrator",
+   "to": null,
+   "color": "black",
+   "refs": [
+    "Mat-4-1",
+    "Mat-4-3"
+   ],
+   "text": "⁽1⁾Then Jesus was led by the Spirit into the wilderness to be tempted there by the devil. ⁽2⁾For forty days and forty nights he fasted and became very hungry.⁽3⁾During that time the devil came and said to him,"
+  },
+  {
+   "speaker": "Satan",
+   "to": "Jesus",
+   "color": "blue",
+   "refs": [
+    "Mat-4-3",
+    "Mat-4-3"
+   ],
+   "text": "“If you are the Son of God, tell these stones to become loaves of bread.”"
+  },
+  {
+   "speaker": "The Narrator",
+   "to": null,
+   "color": "black",
+   "refs": [
+    "Mat-4-4",
+    "Mat-4-4"
+   ],
+   "text": "⁽4⁾But Jesus told him,"
+  },
+  {
+   "speaker": "Jesus",
+   "to": "Satan",
+   "color": "red",
+   "refs": [
+    "Mat-4-4",
+    "Mat-4-4"
+   ],
+   "text": "“No! The Scriptures say, ‘People do not live by bread alone, but by every word that comes from the mouth of God.’”"
+  },
+  {
+   "speaker": "The Narrator",
+   "to": null,
+   "color": "black",
+   "refs": [
+    "Mat-4-5",
+    "Mat-4-6"
+   ],
+   "text": "⁽5⁾Then the devil took him to the holy city, Jerusalem, to the highest point of the Temple, ⁽6⁾and said,"
+  },
+  {
+   "speaker": "Satan",
+   "to": "Jesus",
+   "color": "blue",
+   "refs": [
+    "Mat-4-6",
+    "Mat-4-6"
+   ],
+   "text": "“If you are the Son of God, jump off! For the Scriptures say, ‘He will order his angels to protect you. And they will hold you up with their hands so you won’t even hurt your foot on a stone.’”"
+  },
+  {
+   "speaker": "The Narrator",
+   "to": null,
+   "color": "black",
+   "refs": [
+    "Mat-4-7",
+    "Mat-4-7"
+   ],
+   "text": "⁽7⁾Jesus responded,"
+  },
+  {
+   "speaker": "Jesus",
+   "to": "Satan",
+   "color": "red",
+   "refs": [
+    "Mat-4-7",
+    "Mat-4-7"
+   ],
+   "text": "“The Scriptures also say, ‘You must not test the Lord your God.’”"
+  },
+  {
+   "speaker": "The Narrator",
+   "to": null,
+   "color": "black",
+   "refs": [
+    "Mat-4-8",
+    "Mat-4-8"
+   ],
+   "text": "⁽8⁾Next the devil took him to the peak of a very high mountain and showed him all the kingdoms of the world and their glory."
+  },
+  {
+   "speaker": "Satan",
+   "to": "Jesus",
+   "color": "blue",
+   "refs": [
+    "Mat-4-9",
+    "Mat-4-9"
+   ],
+   "text": "⁽9⁾“I will give it all to you,”"
+  },
+  {
+   "speaker": "The Narrator",
+   "to": null,
+   "color": "black",
+   "refs": [
+    "Mat-4-9",
+    "Mat-4-9"
+   ],
+   "text": "he said,"
+  },
+  {
+   "speaker": "Satan",
+   "to": "Jesus",
+   "color": "blue",
+   "refs": [
+    "Mat-4-9",
+    "Mat-4-9"
+   ],
+   "text": "“if you will kneel down and worship me.”"
+  },
+  {
+   "speaker": "Jesus",
+   "to": "Satan",
+   "color": "red",
+   "refs": [
+    "Mat-4-10",
+    "Mat-4-10"
+   ],
+   "text": "⁽10⁾“Get out of here, Satan,”"
+  },
+  {
+   "speaker": "The Narrator",
+   "to": null,
+   "color": "black",
+   "refs": [
+    "Mat-4-10",
+    "Mat-4-10"
+   ],
+   "text": "Jesus told him."
+  },
+  {
+   "speaker": "Jesus",
+   "to": "Satan",
+   "color": "red",
+   "refs": [
+    "Mat-4-10",
+    "Mat-4-10"
+   ],
+   "text": "“For the Scriptures say, ‘You must worship the Lord your God and serve only him.’”"
+  },
+  {
+   "speaker": "The Narrator",
+   "to": null,
+   "color": "black",
+   "refs": [
+    "Mat-4-11"
+   ],
+   "text": "⁽11⁾Then the devil went away, and angels came and took care of Jesus."
+  }
+ ],
+ "gen22": [
+  {
+   "speaker": "The Narrator",
+   "to": null,
+   "color": "black",
+   "refs": [
+    "Gen-22-1"
+   ],
+   "text": "⁽1⁾Some time later, God tested Abraham’s faith."
+  },
+  {
+   "speaker": "God",
+   "to": "Abraham",
+   "color": "red",
+   "refs": [
+    "Gen-22-1",
+    "Gen-22-1"
+   ],
+   "text": "“Abraham!”"
+  },
+  {
+   "speaker": "The Narrator",
+   "to": null,
+   "color": "black",
+   "refs": [
+    "Gen-22-1",
+    "Gen-22-1"
+   ],
+   "text": "God called."
+  },
+  {
+   "speaker": "Abraham",
+   "to": "God",
+   "color": "green",
+   "refs": [
+    "Gen-22-1",
+    "Gen-22-1"
+   ],
+   "text": "“Yes,”"
+  },
+  {
+   "speaker": "The Narrator",
+   "to": null,
+   "color": "black",
+   "refs": [
+    "Gen-22-1",
+    "Gen-22-1"
+   ],
+   "text": "he replied."
+  },
+  {
+   "speaker": "Abraham",
+   "to": "God",
+   "color": "green",
+   "refs": [
+    "Gen-22-1",
+    "Gen-22-1"
+   ],
+   "text": "“Here I am.”"
+  },
+  {
+   "speaker": "God",
+   "to": "Abraham",
+   "color": "red",
+   "refs": [
+    "Gen-22-2",
+    "Gen-22-2"
+   ],
+   "text": "⁽2⁾“Take your son, your only son—yes, Isaac, whom you love so much—and go to the land of Moriah. Go and sacrifice him as a burnt offering on one of the mountains, which I will show you.”"
+  },
+  {
+   "speaker": "The Narrator",
+   "to": null,
+   "color": "black",
+   "refs": [
+    "Gen-22-3",
+    "Gen-22-4"
+   ],
+   "text": "⁽3⁾The next morning Abraham got up early. He saddled his donkey and took two of his servants with him, along with his son, Isaac. Then he chopped wood for a fire for a burnt offering and set out for the place God had told him about. ⁽4⁾On the third day of their journey, Abraham looked up and saw the place in the distance."
+  },
+  {
+   "speaker": "Abraham",
+   "to": "Abraham's Servants",
+   "color": "green",
+   "refs": [
+    "Gen-22-5",
+    "Gen-22-5"
+   ],
+   "text": "⁽5⁾“Stay here with the donkey,”"
+  },
+  {
+   "speaker": "The Narrator",
+   "to": null,
+   "color": "black",
+   "refs": [
+    "Gen-22-5",
+    "Gen-22-5"
+   ],
+   "text": "Abraham told the servants."
+  },
+  {
+   "speaker": "Abraham",
+   "to": "Abraham's Servants",
+   "color": "green",
+   "refs": [
+    "Gen-22-5",
+    "Gen-22-5"
+   ],
+   "text": "“The boy and I will travel a little farther. We will worship there, and then we will come right back.”"
+  },
+  {
+   "speaker": "The Narrator",
+   "to": null,
+   "color": "black",
+   "refs": [
+    "Gen-22-6",
+    "Gen-22-7"
+   ],
+   "text": "⁽6⁾So Abraham placed the wood for the burnt offering on Isaac’s shoulders, while he himself carried the fire and the knife. As the two of them walked on together, ⁽7⁾Isaac turned to Abraham and said,"
+  },
+  {
+   "speaker": "Isaac",
+   "to": "Abraham",
+   "color": "green",
+   "refs": [
+    "Gen-22-7",
+    "Gen-22-7"
+   ],
+   "text": "“Father?”"
+  },
+  {
+   "speaker": "Abraham",
+   "to": "Isaac",
+   "color": "green",
+   "refs": [
+    "Gen-22-7",
+    "Gen-22-7"
+   ],
+   "text": "“Yes, my son?”"
+  },
+  {
+   "speaker": "The Narrator",
+   "to": null,
+   "color": "black",
+   "refs": [
+    "Gen-22-7",
+    "Gen-22-7"
+   ],
+   "text": "Abraham replied."
+  },
+  {
+   "speaker": "Isaac",
+   "to": "Abraham",
+   "color": "green",
+   "refs": [
+    "Gen-22-7",
+    "Gen-22-7"
+   ],
+   "text": "“We have the fire and the wood,”"
+  },
+  {
+   "speaker": "The Narrator",
+   "to": null,
+   "color": "black",
+   "refs": [
+    "Gen-22-7",
+    "Gen-22-7"
+   ],
+   "text": "the boy said,"
+  },
+  {
+   "speaker": "Isaac",
+   "to": "Abraham",
+   "color": "green",
+   "refs": [
+    "Gen-22-7",
+    "Gen-22-7"
+   ],
+   "text": "“but where is the sheep for the burnt offering?”"
+  },
+  {
+   "speaker": "Abraham",
+   "to": "Isaac",
+   "color": "green",
+   "refs": [
+    "Gen-22-8",
+    "Gen-22-8"
+   ],
+   "text": "⁽8⁾“God will provide a sheep for the burnt offering, my son,”"
+  },
+  {
+   "speaker": "The Narrator",
+   "to": null,
+   "color": "black",
+   "refs": [
+    "Gen-22-10",
+    "Gen-22-9"
+   ],
+   "text": "Abraham answered. And they both walked on together.⁽9⁾When they arrived at the place where God had told him to go, Abraham built an altar and arranged the wood on it. Then he tied his son, Isaac, and laid him on the altar on top of the wood. ⁽10⁾And Abraham picked up the knife to kill his son as a sacrifice. ⁽11⁾At that moment the angel of the Lord called to him from heaven,"
+  },
+  {
+   "speaker": "God",
+   "to": "Abraham",
+   "color": "red",
+   "refs": [
+    "Gen-22-11",
+    "Gen-22-11"
+   ],
+   "text": "“Abraham! Abraham!”"
+  },
+  {
+   "speaker": "Abraham",
+   "to": "God",
+   "color": "green",
+   "refs": [
+    "Gen-22-11",
+    "Gen-22-11"
+   ],
+   "text": "“Yes,”"
+  },
+  {
+   "speaker": "The Narrator",
+   "to": null,
+   "color": "black",
+   "refs": [
+    "Gen-22-11",
+    "Gen-22-11"
+   ],
+   "text": "Abraham replied."
+  },
+  {
+   "speaker": "Abraham",
+   "to": "God",
+   "color": "green",
+   "refs": [
+    "Gen-22-11",
+    "Gen-22-11"
+   ],
+   "text": "“Here I am!”"
+  },
+  {
+   "speaker": "God",
+   "to": "Abraham",
+   "color": "red",
+   "refs": [
+    "Gen-22-12",
+    "Gen-22-12"
+   ],
+   "text": "⁽12⁾“Don’t lay a hand on the boy!”"
+  },
+  {
+   "speaker": "The Narrator",
+   "to": null,
+   "color": "black",
+   "refs": [
+    "Gen-22-12",
+    "Gen-22-12"
+   ],
+   "text": "the angel said."
+  },
+  {
+   "speaker": "God",
+   "to": "Abraham",
+   "color": "red",
+   "refs": [
+    "Gen-22-12",
+    "Gen-22-12"
+   ],
+   "text": "“Do not hurt him in any way, for now I know that you truly fear God. You have not withheld from me even your son, your only son.”"
+  }
+ ],
+ "luke1": [
+  {
+   "speaker": "The Narrator",
+   "to": null,
+   "color": "black",
+   "refs": [
+    "Luk-1-26",
+    "Luk-1-28"
+   ],
+   "text": "⁽26⁾In the sixth month of Elizabeth’s pregnancy, God sent the angel Gabriel to Nazareth, a village in Galilee, ⁽27⁾to a virgin named Mary. She was engaged to be married to a man named Joseph, a descendant of King David. ⁽28⁾Gabriel appeared to her and said,"
+  },
+  {
+   "speaker": "Gabriel",
+   "to": "Mary Mother of Jesus",
+   "color": "blue",
+   "refs": [
+    "Luk-1-28",
+    "Luk-1-28"
+   ],
+   "text": "“Greetings, favored woman! The Lord is with you!”"
+  },
+  {
+   "speaker": "The Narrator",
+   "to": null,
+   "color": "black",
+   "refs": [
+    "Luk-1-29",
+    "Luk-1-29"
+   ],
+   "text": "⁽29⁾Confused and disturbed, Mary tried to think what the angel could mean."
+  },
+  {
+   "speaker": "Gabriel",
+   "to": "Mary Mother of Jesus",
+   "color": "blue",
+   "refs": [
+    "Luk-1-30",
+    "Luk-1-30"
+   ],
+   "text": "⁽30⁾“Don’t be afraid, Mary,”"
+  },
+  {
+   "speaker": "The Narrator",
+   "to": null,
+   "color": "black",
+   "refs": [
+    "Luk-1-30",
+    "Luk-1-30"
+   ],
+   "text": "the angel told her,"
+  },
+  {
+   "speaker": "Gabriel",
+   "to": "Mary Mother of Jesus",
+   "color": "blue",
+   "refs": [
+    "Luk-1-30",
+    "Luk-1-33"
+   ],
+   "text": "“for you have found favor with God! ⁽31⁾You will conceive and give birth to a son, and you will name him Jesus. ⁽32⁾He will be very great and will be called the Son of the Most High. The Lord God will give him the throne of his ancestor David. ⁽33⁾And he will reign over Israel forever; his Kingdom will never end!”"
+  },
+  {
+   "speaker": "The Narrator",
+   "to": null,
+   "color": "black",
+   "refs": [
+    "Luk-1-34",
+    "Luk-1-34"
+   ],
+   "text": "⁽34⁾Mary asked the angel,"
+  },
+  {
+   "speaker": "Mary Mother of Jesus",
+   "to": "Gabriel",
+   "color": "blue",
+   "refs": [
+    "Luk-1-34",
+    "Luk-1-34"
+   ],
+   "text": "“But how can this happen? I am a virgin.”"
+  },
+  {
+   "speaker": "The Narrator",
+   "to": null,
+   "color": "black",
+   "refs": [
+    "Luk-1-35",
+    "Luk-1-35"
+   ],
+   "text": "⁽35⁾The angel replied,"
+  },
+  {
+   "speaker": "Gabriel",
+   "to": "Mary Mother of Jesus",
+   "color": "blue",
+   "refs": [
+    "Luk-1-35",
+    "Luk-1-37"
+   ],
+   "text": "“The Holy Spirit will come upon you, and the power of the Most High will overshadow you. So the baby to be born will be holy, and he will be called the Son of God. ⁽36⁾What’s more, your relative Elizabeth has become pregnant in her old age! People used to say she was barren, but she has conceived a son and is now in her sixth month. ⁽37⁾For the word of God will never fail.”"
+  },
+  {
+   "speaker": "The Narrator",
+   "to": null,
+   "color": "black",
+   "refs": [
+    "Luk-1-38",
+    "Luk-1-38"
+   ],
+   "text": "⁽38⁾Mary responded,"
+  },
+  {
+   "speaker": "Mary Mother of Jesus",
+   "to": "Gabriel",
+   "color": "blue",
+   "refs": [
+    "Luk-1-38",
+    "Luk-1-38"
+   ],
+   "text": "“I am the Lord’s servant. May everything you have said about me come true.”"
+  },
+  {
+   "speaker": "The Narrator",
+   "to": null,
+   "color": "black",
+   "refs": [
+    "Luk-1-38"
+   ],
+   "text": "And then the angel left her."
+  }
+ ],
+ "_note": "NLT text with speaker, audience and SourceView colour per block, exported from SVB-Reader assets/data/newBibleNLT1.json. Scripture quotations are taken from the Holy Bible, New Living Translation, copyright 1996, 2004, 2015 by Tyndale House Foundation. Used by permission of Tyndale House Publishers, Carol Stream, Illinois 60188. All rights reserved.",
+ "ps91_11": {
+  "ref": "Psalm 91:11",
+  "text": "For he will order his angels to protect you wherever you go.",
+  "speaker": "An Unnamed Psalmist",
+  "to": "God & All People"
+ },
+ "jesus_to_peter": [
+  {
+   "ref": "Matthew 16:18",
+   "text": "…and upon this rock I will build my church, and all the powers of hell will not conquer it."
+  },
+  {
+   "ref": "Matthew 16:23",
+   "text": "“Get away from me, Satan! You are a dangerous trap to me.”"
+  },
+  {
+   "ref": "Matthew 26:34",
+   "text": "“I tell you the truth, Peter—this very night, before the rooster crows, you will deny three times that you even know me.”"
+  },
+  {
+   "ref": "John 21:19",
+   "text": "“Follow me.”"
+  }
+ ],
+ "jesus_to_peter_blocks": 69,
+ "family_plan": {
+  "title": "The Bible for Your Monday: Family",
+  "credit": "Sphere Key Passages · Nathaniel Baldock & David Joel Hamilton",
+  "days": [
+   {
+    "n": 1,
+    "title": "God is our Father",
+    "ref": "1 John 3:1-2"
+   },
+   {
+    "n": 2,
+    "title": "God Described as a Mother",
+    "ref": "Isaiah 49:15"
+   },
+   {
+    "n": 3,
+    "title": "God is a Father to the Fatherless",
+    "ref": "Psalm 68:5-6a"
+   },
+   {
+    "n": 4,
+    "title": "A Faithful Husband to an Unfaithful People",
+    "ref": "Hosea 3:1"
+   }
+  ],
+  "length": 52
+ },
+ "job_friends_words": {
+  "Eliphaz the Temanite": 1728,
+  "Bildad the Shuhite": 678,
+  "Zophar the Naamathite": 735,
+  "total": 3141,
+  "rebuke": "Job 42:7"
+ }
+}
