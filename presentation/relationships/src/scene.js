@@ -25,6 +25,7 @@ const pos=new Float32Array(N*3),col=new Float32Array(N*3),size=new Float32Array(
 const nodeTarget=new Float32Array(N).fill(1),hiTarget=new Float32Array(N);
 V.forEach((v,i)=>{pos.set(v.p,i*3);const c=new THREE.Color(ROLE_COL[v.r]||ROLE_COL.support);col.set([c.r,c.g,c.b],i*3);
   size[i]=v.w?7+52*Math.sqrt(v.w/maxW):5+Math.min(7,Math.sqrt(v.heard||1)*1.4);kind[i]=v.w?0:1;delay[i]=rank[i]*1.5+rnd(i)*.25;});
+const size0=size.slice(),sizeT=size.slice();
 const ng=new THREE.BufferGeometry();
 ng.setAttribute('position',new THREE.BufferAttribute(pos,3));ng.setAttribute('aColor',new THREE.BufferAttribute(col,3));
 ng.setAttribute('aSize',new THREE.BufferAttribute(size,1));ng.setAttribute('aKind',new THREE.BufferAttribute(kind,1));
@@ -71,12 +72,12 @@ let pulseEdges=P.map((p,e)=>e).slice(0,140);
 const C={th:-.6,ph:1.32,r:3.4,t:new THREE.Vector3()},T={th:-.6,ph:1.32,r:3.4,t:new THREE.Vector3()};
 let lastInteract=0;R.focus=-1;
 const HOME_R=()=>innerWidth<900?3.6:2.75;
-let insL=0,insR=0,offCur=0;
-R.setInsets=(l,r)=>{insL=l;insR=r;};
+let insL=0,insR=0,insB=0,insT=0,offCur=0,offYCur=0;
+R.setInsets=(l,r,b,t)=>{insL=l;insR=r;insB=b||0;insT=t||0;};
 function place(){const s=Math.sin(C.ph);camera.position.set(C.t.x+C.r*s*Math.sin(C.th),C.t.y+C.r*Math.cos(C.ph),C.t.z+C.r*s*Math.cos(C.th));camera.lookAt(C.t);}
 R.flyTo=(i,r)=>{T.t.set(V[i].p[0],V[i].p[1],V[i].p[2]);T.r=r||1.2;lastInteract=performance.now();};
 R.home=()=>{T.t.set(0,0,0);T.r=HOME_R();lastInteract=performance.now();};
-function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.setViewOffset(w,h,-offCur,0,w,h);U.uScale.value=Math.max(.6,h/900);}
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.setViewOffset(w,h,-offCur,-offYCur,w,h);U.uScale.value=Math.max(.6,h/900);}
 addEventListener('resize',resize);resize();T.r=C.r=HOME_R();
 
 /* ── pointer: orbit, pinch, wheel, hover and click ── */
@@ -121,16 +122,17 @@ function drawLabels(){const list=labelFn?labelFn(hoverH):byWords.slice(0,16);pro
   for(const item of list){const i=item.i!==undefined?item.i:item;if(alpha[i]<.35||sz[i]>1)continue;
     const x=sx[i],y=sy[i];if(x<-50||y<-30||x>innerWidth+50||y>innerHeight+30)continue;
     const dist=camera.position.distanceTo(tmp.set(pos[i*3],pos[i*3+1],pos[i*3+2])),off=size[i]*U.uScale.value*(3.2/dist)*.45+8;
-    const name=V[i].n,w=name.length*8.4+16,rect=[x+off,y-9,x+off+w,y+9];
+    const name=V[i].n,w=name.length*8.4+16;let lx=x+off;if(lx+w>innerWidth-6)lx=x-off-w+10;if(lx<4)lx=4;const rect=[lx,y-9,lx+w,y+9];
     if(placed.some(r=>!(rect[2]<r[0]||rect[0]>r[2]||rect[3]<r[1]||rect[1]>r[3])))continue;placed.push(rect);
     const el=labelEl(k++);if(el.textContent!==name)el.textContent=name;
     el.className='lab'+(item.hi?' hi':i===byWords[0]||rank[i]<.012?' big':'');el.style.opacity=String(Math.min(1,alpha[i]*1.2)*Math.min(1,Math.max(0,U.uT.value-2.2)));
-    el.style.transform=`translate(${(x+off).toFixed(1)}px,${(y-9).toFixed(1)}px)`;if(k>=26)break;}
+    el.style.transform=`translate(${lx.toFixed(1)}px,${(y-9).toFixed(1)}px)`;if(k>=26)break;}
   for(let j=k;j<pool.length;j++)pool[j].style.opacity='0';}
 
 /* ── public setters ── */
 R.setNodeTargets=a=>nodeTarget.set(a);
-R.setEdgeTargets=a=>{for(let e=0;e<E;e++)edgeTarget[e]=a[e]*edgeBase[e];};
+R.setEdgeTargets=(a,raw)=>{for(let e=0;e<E;e++)edgeTarget[e]=raw?a[e]:a[e]*edgeBase[e];};
+R.setSizeOverride=a=>{sizeT.set(a||size0);};
 R.setFocus=i=>{R.focus=i;refreshHi();};
 R.setEdgeColorMode=m=>{ec.set(m==='sphere'?ecSph:ecRole);aEC.needsUpdate=true;};
 R.setPulseEdges=list=>{pulseEdges=list.slice(0,160);};
@@ -143,10 +145,12 @@ function tick(now){raf=requestAnimationFrame(tick);const dt=Math.min(.05,(now-la
   U.uT.value=(now-t0)/1000;U.uE.value=Math.min(1,Math.max(0,(U.uT.value-1.4)/1.6));U.uO.value=Math.min(1,Math.max(0,(U.uT.value-2.8)/.8))*.85;
   if(now-lastInteract>7000&&R.focus<0&&!ptrs.size)T.th+=dt*.035;
   const k=1-Math.pow(.0015,dt);C.th+=(T.th-C.th)*k;C.ph+=(T.ph-C.ph)*k;C.r+=(T.r-C.r)*k;C.t.lerp(T.t,k);place();
-  const offT=innerWidth<900?0:((insL+(innerWidth-insR))/2-innerWidth/2);if(Math.abs(offT-offCur)>.3){offCur+=(offT-offCur)*k;camera.setViewOffset(innerWidth,innerHeight,-offCur,0,innerWidth,innerHeight);}
+  const offT=innerWidth<900?0:((insL+(innerWidth-insR))/2-innerWidth/2),offYT=insB?((insT+(innerHeight-insB))/2-innerHeight/2):0;
+  if(Math.abs(offT-offCur)>.3||Math.abs(offYT-offYCur)>.3){offCur+=(offT-offCur)*k;offYCur+=(offYT-offYCur)*k;camera.setViewOffset(innerWidth,innerHeight,-offCur,-offYCur,innerWidth,innerHeight);}
   const ka=Math.min(1,dt*6);let ch=false;
   for(let i=0;i<N;i++){const a=alpha[i]+(nodeTarget[i]-alpha[i])*ka,h=hi[i]+(hiTarget[i]-hi[i])*ka*1.4;if(Math.abs(a-alpha[i])>1e-4||Math.abs(h-hi[i])>1e-4)ch=true;alpha[i]=a;hi[i]=h;}
   if(ch){aAlpha.needsUpdate=true;aHi.needsUpdate=true;}
+  let cs=false;for(let i=0;i<N;i++){const d=sizeT[i]-size[i];if(Math.abs(d)>.02){size[i]+=d*ka;cs=true;}}if(cs)ng.getAttribute('aSize').needsUpdate=true;
   let ce=false;const he=hoverH&&hoverH.t==='e'?hoverH.i:-1,hv=hoverH&&hoverH.t==='v'?hoverH.i:-1;
   for(let e=0;e<E;e++){let tg=edgeTarget[e];if(e===he)tg=Math.max(tg,.95);else if(hv>=0&&(P[e].a===hv||P[e].b===hv)&&tg>0)tg=Math.min(1,tg*2.2+.2);
     const v=edgeCur[e]+(tg-edgeCur[e])*ka;if(Math.abs(v-edgeCur[e])>1e-4){ce=true;edgeCur[e]=v;ea[e*2]=ea[e*2+1]=v;}}

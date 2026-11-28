@@ -27,6 +27,8 @@ document.querySelectorAll('img[data-logo]').forEach(im=>im.src=window.REL_LOGO||
 /* ── state ── */
 const fresh=()=>({roles:new Set(ROLES.map(r=>r[0])),g:new Set(GEN.map(g=>g[0])),nat:new Set(NATS),sph:new Set(),books:new Set(),test:'all',voc:new Set(),era:[0,EV.length-1],min:0,sc:false,focus:-1});
 let st=fresh();
+let WD=null;   // the active word lens, if any
+const pairOf=new Map(P.map((p,e)=>[p.a+'-'+p.b,e]));
 const okV=new Uint8Array(V.length),okE=new Uint8Array(P.length);
 function bookScope(){if(st.books.size)return st.books;if(st.test==='all')return null;const s=new Set();B.forEach((b,i)=>{if((st.test==='nt')===(i>=NT0))s.add(i);});return s;}
 function apply(push=true){
@@ -45,15 +47,25 @@ function apply(push=true){
   const nt=new Float32Array(V.length),et=new Float32Array(P.length);
   V.forEach((v,i)=>{nt[i]=f>=0?(inF[i]?1:(okV[i]?.06:.015)):(okV[i]?1:partner[i]?.42:.03);});
   P.forEach((p,e)=>{et[e]=f>=0?((p.a===f||p.b===f)?1:(okE[e]?.04:0)):(okE[e]?(okV[p.a]&&okV[p.b]?1:.7):0);});
-  if(S.setNodeTargets){S.setNodeTargets(nt);S.setEdgeTargets(et);S.setFocus(f);S.setEdgeColorMode(st.sc?'sphere':'role');
-    S.setPulseEdges(P.map((p,e)=>e).filter(e=>f>=0?(P[e].a===f||P[e].b===f):okE[e]).sort((a,b)=>pw(b)-pw(a)));}
+  /* word lens: stars sized by how often each voice says the word, threads by how often it passed between two voices */
+  let raw=false,sizes=null,pulse=null;
+  if(WD){raw=true;sizes=new Float32Array(V.length);
+    V.forEach((v,i)=>{const c=WD.cnt[i],h=WD.heard[i];nt[i]=okV[i]?(c>0?1:h>0?.4:.02):(c>0?.14:.01);if(i===f)nt[i]=1;sizes[i]=c>0?8+52*Math.sqrt(c/WD.maxCnt):h>0?6:4;});
+    P.forEach((p,e)=>{const c=WD.pc.get(e)||0;et[e]=c&&(okV[p.a]||okV[p.b])?.3+.7*Math.sqrt(c/WD.maxPc):0;});
+    pulse=[...WD.pc.keys()].filter(e=>et[e]>0).sort((a,b)=>WD.pc.get(b)-WD.pc.get(a));}
+  if(S.setNodeTargets){S.setNodeTargets(nt);S.setEdgeTargets(et,raw);if(S.setSizeOverride)S.setSizeOverride(sizes);S.setFocus(f);S.setEdgeColorMode(st.sc?'sphere':'role');
+    S.setPulseEdges(pulse||P.map((p,e)=>e).filter(e=>f>=0?(P[e].a===f||P[e].b===f):okE[e]).sort((a,b)=>pw(b)-pw(a)));}
   let nv=0,ne=0,nw=0;V.forEach((v,i)=>{if(okV[i]){nv++;nw+=v.w;}});okE.forEach(x=>ne+=x);
-  $('#count').innerHTML=`${fmt(nv)} voices<small>${fmt(ne)} relationships · ${fmt(nw)} words spoken</small>`;
-  const chip=$('#focus-chip');if(f>=0){chip.style.color=RC[V[f].r];chip.querySelector('span').textContent=`${V[f].n} · ${adj[f].length} conversation partners`;chip.classList.add('on');}else chip.classList.remove('on');
+  if(WD){let vs=0,es=0;V.forEach((v,i)=>{if(okV[i]&&WD.cnt[i]>0)vs++;});WD.pc.forEach((c,e)=>{if(et[e]>0)es++;});
+    $('#count').innerHTML=`“${esc(WD.base)}” · ${fmt(WD.total)} times<small>${fmt(vs)} voices say it · ${fmt(es)} conversations · ${fmt(WD.role[0])} in narration</small>`;}
+  else $('#count').innerHTML=`${fmt(nv)} voices<small>${fmt(ne)} relationships · ${fmt(nw)} words spoken</small>`;
+  const chip=$('#focus-chip');if(WD){chip.style.color='#F2EAE0';chip.querySelector('span').textContent=`Word: “${WD.base}”${WD.forms.length>1?' +'+(WD.forms.length-1):''} · ${fmt(WD.total)}`;chip.classList.add('on');}
+  else if(f>=0){chip.style.color=RC[V[f].r];chip.querySelector('span').textContent=innerWidth<900?`${V[f].n} · ${adj[f].length}`:`${V[f].n} · ${adj[f].length} conversation partners`;chip.classList.add('on');}else chip.classList.remove('on');
   if($('#sheet').classList.contains('open'))renderList();
   if(push)writeHash();
 }
 if(S.labelsFor)S.labelsFor(h=>{const out=[];if(h&&h.t==='v')out.push({i:h.i,hi:1});if(h&&h.t==='e'){out.push({i:P[h.i].a,hi:1},{i:P[h.i].b,hi:1});}
+  if(WD){if(st.focus>=0)out.push({i:st.focus,hi:1});let n=0;for(const i of WD.top){if(okV[i]){out.push(i);if(++n>=18)break;}}return out;}
   if(st.focus>=0){out.push({i:st.focus,hi:1});adj[st.focus].slice().sort((a,b)=>pw(b)-pw(a)).slice(0,16).forEach(e=>out.push(other(e,st.focus)));}
   else{let n=0;for(const i of topWords){if(okV[i]){out.push(i);if(++n>=16)break;}}}return out;});
 const topWords=V.map((v,i)=>i).sort((a,b)=>V[b].w-V[a].w);
@@ -103,22 +115,33 @@ $('#rail-toggle').onclick=()=>{$('#rail').classList.toggle('closed');insets();};
 if(innerWidth<900)$('#rail').classList.add('closed');
 
 /* ── focus ── */
-function focus(i,fly=true){st.focus=i;apply();if(S.flyTo){if(i>=0&&fly)S.flyTo(i,V[i].w>20000?1.9:1.35);if(i<0)S.home();}}
-$('#focus-chip button').onclick=()=>{focus(-1);closePanel();};
+function focus(i,fly=true){st.focus=i;apply();if(S.flyTo){if(i>=0&&fly)S.flyTo(i,(V[i].w>20000?1.9:1.35)*(mobile()?1.25:1));if(i<0)S.home();}}
+$('#focus-chip button').onclick=()=>{if(WD){exitWord();return;}focus(-1);closePanel();};
+$('#focus-chip span').onclick=()=>{if(WD)openWord();};
 
 /* ── search ── */
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 const IDX=[...V.map((v,i)=>({t:'v',i,n:v.n,k:norm(v.n),w:v.w+v.heard})),...D.vocations.map((n,i)=>({t:'voc',i,n,k:norm(n),w:5e5})),...B.map((b,i)=>({t:'book',i,n:b.n,k:norm(b.n),w:4e5}))];
 let sel=0,hits=[];
+const whereOf=i=>{let si=V[i].first;if(si==null)for(const e of adj[i]){const x=P[e].spans[0];if(x!=null&&(si==null||x<si))si=x;}return si!=null?B[SP[si][2]].n:'';};
 function score(q,e){if(e.k===q)return 1000;if(e.k.startsWith(q))return 700-e.k.length;if((' '+e.k).includes(' '+q))return 500-e.k.length;if(e.k.includes(q))return 300-e.k.length;
   let j=0;for(const c of e.k){if(c===q[j])j++;if(j===q.length)return 100-e.k.length;}return -1;}
 function search(){const q=norm($('#search').value);const box=$('#results');if(!q){box.classList.remove('open');return;}
-  hits=IDX.map(e=>[score(q,e)+Math.log10(1+e.w)*8,e]).filter(x=>x[0]>-1+8).sort((a,b)=>b[0]-a[0]).slice(0,8).map(x=>x[1]);sel=0;
-  box.innerHTML=hits.length?hits.map((h,k)=>h.t==='v'?`<button class="res${k===sel?' sel':''}" data-k="${k}"><span class="dot" style="color:${RC[V[h.i].r]}"></span><span class="nm">${esc(h.n)}</span><span class="meta">${V[h.i].w?fmt(V[h.i].w)+' words':'spoken to '+V[h.i].heard+'×'}</span></button>`
+  const scored=IDX.map(e=>[score(q,e),e]).filter(x=>x[0]>-1).map(x=>[x[0]+Math.log10(1+x[1].w)*8,x[1],x[0]]).sort((a,b)=>b[0]-a[0]);
+  hits=scored.slice(0,8).map(x=>x[1]);sel=0;
+  /* words: an exact word goes first unless a voice has exactly that name; the index loads on the first query */
+  if(q.length>=2&&/^[a-z]+$/.test(q)){
+    if(window.REL_WORDS){const I=wordIndex(),wh=[];if(I.map.has(q))wh.push({t:'w',f:q,n:I.W.words[I.map.get(q)][1],exact:1});
+      for(const w of I.W.words){if(wh.length>=3)break;if(w[0]!==q&&w[0].startsWith(q))wh.push({t:'w',f:w[0],n:w[1],exact:0});}
+      if(wh.length)hits=scored.filter(x=>x[2]>=300).slice(0,8).map(x=>x[1]);   // a real word beats loose fuzzy name matches
+      const exactVoice=hits.length&&hits[0].t==='v'&&norm(hits[0].n)===q,at=wh.length&&wh[0].exact?(exactVoice?1:0):Math.min(2,hits.length);
+      hits.splice(at,0,...wh);hits=hits.slice(0,9);}
+    else loadWords().then(()=>{if(norm($('#search').value)===q)search();}).catch(()=>{});}
+  box.innerHTML=hits.length?hits.map((h,k)=>h.t==='w'?`<button class="res${k===sel?' sel':''}" data-k="${k}"><span class="kind">Word</span><span class="nm read">${esc(h.f)}</span><span class="meta">${fmt(h.n)} times</span></button>`:h.t==='v'?`<button class="res${k===sel?' sel':''}" data-k="${k}"><span class="dot" style="color:${RC[V[h.i].r]}"></span><span class="nm">${esc(h.n)}</span><span class="meta">${hits.filter(x=>x.t==='v'&&x.n===h.n).length>1?esc(whereOf(h.i))+' · ':''}${V[h.i].w?fmt(V[h.i].w)+' words':'spoken to '+V[h.i].heard+'×'}</span></button>`
     :`<button class="res${k===sel?' sel':''}" data-k="${k}"><span class="kind">${h.t==='voc'?'Vocation':'Book'}</span><span class="nm">${esc(h.n)}</span><span class="meta">filter</span></button>`).join(''):'<div class="res"><span class="meta">No voice matches. Try a shorter name.</span></div>';
   box.classList.add('open');}
 function choose(h){if(!h)return;$('#results').classList.remove('open');$('#search').value='';$('#search').blur();
-  if(h.t==='v'){openVoice(h.i);}else if(h.t==='voc'){st.voc=new Set([h.i]);renderFilters();apply();$('#rail').classList.remove('closed');}
+  if(h.t==='w'){enterWord([h.f],true,h.f);}else if(h.t==='v'){openVoice(h.i);}else if(h.t==='voc'){st.voc=new Set([h.i]);renderFilters();apply();$('#rail').classList.remove('closed');}
   else{st.books=new Set([h.i]);st.test='all';renderFilters();apply();$('#rail').classList.remove('closed');}}
 $('#search').addEventListener('input',search);
 $('#search').addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();sel=(sel+(e.key==='ArrowDown'?1:-1)+hits.length)%Math.max(1,hits.length);
@@ -127,6 +150,77 @@ $('#search').addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='Arr
 $('#results').addEventListener('mousedown',e=>{const b=e.target.closest('[data-k]');if(b){e.preventDefault();choose(hits[+b.dataset.k]);}});
 $('#search').addEventListener('blur',()=>setTimeout(()=>$('#results').classList.remove('open'),150));
 
+/* ── word search: the index (words.js) loads on the first word query ── */
+let WI=null,wLoad=null;
+function loadWords(){if(window.REL_WORDS)return Promise.resolve();if(wLoad)return wLoad;
+  wLoad=new Promise((res,rej)=>{window.__relWordsReady=res;const sc=document.createElement('script');sc.src='words.js';sc.onerror=()=>{wLoad=null;rej(new Error('words.js missing'));};document.head.appendChild(sc);});return wLoad;}
+function wordIndex(){if(WI)return WI;const W=window.REL_WORDS,vb=[],vc=[],vv=[];
+  W.verses.forEach(([b,chs])=>chs.forEach(([c,runs])=>runs.split(',').forEach(r=>{const [a,z]=r.split('-').map(Number),end=isNaN(z)?a:z;for(let v=a;v<=end;v++){vb.push(b);vc.push(c);vv.push(v);}})));
+  const ov=new Map();let prev=0;W.spanVerses.split(',').forEach((t,si)=>{if(t==='x')return;const [d,l]=t.split('.');const lo=prev+parseInt(d,36),hi=lo+parseInt(l,36);prev=lo;
+    for(let v=lo;v<=hi;v++){let a=ov.get(v);if(!a)ov.set(v,a=[]);a.push(si);}});
+  WI={W,vb,vc,vv,ov,map:new Map(W.words.map((w,k)=>[w[0],k])),cache:new Map()};return WI;}
+function postings(form){const I=wordIndex(),k=I.map.get(form);if(k===undefined)return [];if(I.cache.has(form))return I.cache.get(form);
+  const out=[];let v=0;I.W.words[k][3].split(',').forEach(t=>{const m=t.match(/^([0-9a-z]+)(?:\.([0-9a-z]+))?(?::([0-9a-z]+))?$/);if(!m)return;v+=parseInt(m[1],36);
+    const slot=m[2]?parseInt(m[2],36):0,n=m[3]?parseInt(m[3],36):1,si=slot?((I.ov.get(v)||[])[slot-1]??-1):-1;out.push([v,si,n]);});
+  I.cache.set(form,out);return out;}
+function computeWord(forms,base){const I=wordIndex(),cnt=new Float32Array(V.length),heard=new Float32Array(V.length),pc=new Map(),books=new Map(),div=new Map(),role=[0,0,0,0],gen={F:0,M:0,U:0},sph=[0,0,0,0,0,0,0],occ=[];let total=0;
+  forms.forEach(f=>{const k=I.map.get(f);if(k===undefined)return;I.W.words[k][2].forEach((x,j)=>sph[j]+=x);
+    postings(f).forEach(([vi,si,n])=>{total+=n;occ.push([vi,si,n]);books.set(I.vb[vi],(books.get(I.vb[vi])||0)+n);
+      if(si<0){role[0]+=n;return;}const sp=SP[si],spk=sp[0];role[sp[5]]+=n;if(sp[5]===1&&spk>=0)div.set(spk,(div.get(spk)||0)+n);
+      if(spk>=0){cnt[spk]+=n;gen[V[spk].g]+=n;}
+      sp[1].forEach(t=>{heard[t]+=n;if(spk>=0&&t!==spk){const e=pairOf.get(Math.min(spk,t)+'-'+Math.max(spk,t));if(e!==undefined)pc.set(e,(pc.get(e)||0)+n);}});});});
+  occ.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  const top=V.map((v,i)=>i).filter(i=>cnt[i]>0).sort((a,b)=>cnt[b]-cnt[a]);
+  return {forms,base:base||forms[0],cnt,heard,pc,books,div,role,gen,sph,occ,total,top,maxCnt:Math.max(1,...cnt),maxPc:Math.max(1,...pc.values()),verses:new Set(occ.map(o=>o[0])).size};}
+function enterWord(forms,open=true,base){return loadWords().then(()=>{const I=wordIndex(),fs=forms.filter(f=>I.map.has(f));if(!fs.length)return;
+    WD=computeWord(fs,base||fs[0]);st.focus=-1;apply();if(S.home)S.home();if(open)openWord();})
+  .catch(()=>{const box=$('#results');box.innerHTML='<div class="res"><span class="meta">Word search needs words.js beside this page.</span></div>';box.classList.add('open');});}
+function exitWord(){WD=null;st.focus=-1;closePanel();apply();if(S.home)S.home();}
+const verseRef=vi=>{const I=wordIndex(),v=I.vv[vi];return `${B[I.vb[vi]].n} ${I.vc[vi]}${v?':'+v:' (title)'}`;};
+const verseUrl=vi=>{const I=wordIndex();return `https://www.bible.com/bible/116/${B[I.vb[vi]].u}.${I.vc[vi]}.${Math.max(1,I.vv[vi])}.NLT`;};
+function occHTML(list,limit){const I=wordIndex();let lastB=-1;const key=vlist(occList(list));
+  const rows=list.slice(0,limit).map(([vi,si,n],k)=>{const b=I.vb[vi],hd=b!==lastB?`<div class="bookhd">${esc(B[b].n)}</div>`:'';lastB=b;
+    const spk=si>=0?SP[si][0]:-1,c=spk>=0?RC[V[spk].r]:'#AEBACB',aud=si>=0?SP[si][1].filter(t=>t!==spk).slice(0,2).map(t=>V[t].n).join(', '):'';
+    return `${hd}<a class="occ" href="${verseUrl(vi)}" target="_blank" rel="noopener" data-vl="${key}" data-vi="${k}" style="--c:${c}"><b>${esc(verseRef(vi))}</b><span><i></i>${esc(spk>=0?V[spk].n:'Narration')}${aud?` <em>→ ${esc(aud)}</em>`:''}</span><small>${n>1?n+'× ':''}›</small></a>`;}).join('');
+  return `<div class="occs">${rows}${list.length>limit?`<button class="btn more" data-word-all="1">Show all ${fmt(list.length)}</button>`:''}</div>`;}
+function wordList(ids,val,mx){return `<div class="plist">${ids.map(i=>`<button class="pr" data-voice="${i}"><span class="nm" style="color:${RC[V[i].r]}"><i></i><span style="color:#EEF3EF">${esc(V[i].n)}</span></span><span class="ct">${fmt(val[i])}</span><span class="bars"><span style="width:${val[i]/mx*100}%;background:${RC[V[i].r]}"></span></span></button>`).join('')}</div>`;}
+function openWord(showAll=false){if(!WD)return;const I=wordIndex();openState={t:'w'};
+  const cands=I.W.words.filter(w=>w[0].startsWith(WD.base)).slice(0,12),t=Math.max(1,WD.total),r=WD.role;
+  const top=WD.top.slice(0,12),hearers=V.map((v,i)=>i).filter(i=>WD.heard[i]>0).sort((a,b)=>WD.heard[b]-WD.heard[a]).slice(0,8);
+  const women=WD.top.filter(i=>V[i].g==='F'),pairs=[...WD.pc.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8),sj=argmax(WD.sph),sphT=Math.max(1,WD.sph.reduce((a,b)=>a+b,0));
+  const ins=[];if(top[0]!==undefined)ins.push(`${V[top[0]].n} says it most: ${fmt(WD.cnt[top[0]])} times (${Math.round(100*WD.cnt[top[0]]/t)}%)`);
+  // the red (God) colour is several voices (God, Jesus…): name them so the figure matches the list below
+  const dv=[...WD.div.entries()].sort((a,b)=>b[1]-a[1]),dn=dv.map(([i,n])=>`${V[i].n} ${fmt(n)}`);
+  const godTxt=!r[1]?'God never says it':dv.length<2?`${dv.length?V[dv[0][0]].n:'God'} says it ${fmt(r[1])} time${r[1]>1?'s':''}`:`${dn.slice(0,-1).join(', ')} and ${dn[dn.length-1]} say it`;
+  ins.push(`${godTxt} · people ${fmt(r[2]+r[3])} · the narrator ${fmt(r[0])}`);
+  ins.push(women.length?`Women say it ${fmt(WD.gen.F)} time${WD.gen.F>1?'s':''}: ${women.slice(0,4).map(i=>V[i].n).join(', ')}`:'No woman in the Bible says it');
+  if(hearers[0]!==undefined)ins.push(`Most often said to ${V[hearers[0]].n} (${fmt(WD.heard[hearers[0]])} times)`);
+  if(sj>=0)ins.push(`${Math.round(100*WD.sph[sj]/t)}% of its uses touch ${SPHN[sj].toLowerCase()}`);
+  const roles=[[r[0],'#AEBACB','Narration'],[r[1],'#FF5A45','God'],[r[2],'#46D9A0','Main characters'],[r[3],'#6BA9FF','Everyone else']],gt=Math.max(1,WD.gen.F+WD.gen.M+WD.gen.U);
+  const gens=[[WD.gen.F,'#F2A7C3','Women'],[WD.gen.M,'#9CC3FF','Men'],[WD.gen.U,'#B9C4BF','Unspecified (God, groups, angels)']];
+  const seg=(arr,tot)=>`<div class="sphbar">${arr.map(([x,c,l])=>x?`<span style="flex:${x};background:${c}" title="${l}"></span>`:'').join('')}</div><div class="sphkey">${arr.filter(a=>a[0]).map(([x,c,l])=>`<span><i style="background:${c}"></i>${l} ${Math.round(100*x/tot)}%</span>`).join('')}</div>`;
+  const html=`<div class="p-kicker" style="--c:#F2EAE0"><i></i>Word</div><h2 class="p-name">“${esc(WD.base)}”</h2>
+    ${cands.length>1?`<div class="chips fchips">${cands.map(w=>`<button class="chip${WD.forms.includes(w[0])?' on':''}" data-form="${esc(w[0])}" style="--c:#F2EAE0"><i></i>${esc(w[0])} <span class="n">${fmt(w[1])}</span></button>`).join('')}</div><p class="hint-s">Tap a form to include it</p>`:''}
+    ${statHTML([[WD.total,'times'],[WD.top.length,'voices say it'],[WD.verses,'verses'],[WD.books.size,'books']])}
+    <div class="ins" style="--c:#F2EAE0">${ins.map(x=>`<div class="in">${esc(x)}</div>`).join('')}</div>
+    ${top.length?`<div class="sec"><h5>Who says it <em>times</em></h5>${wordList(top,WD.cnt,WD.cnt[top[0]])}</div>`:''}
+    ${hearers.length?`<div class="sec"><h5>Who hears it <em>times</em></h5>${wordList(hearers,WD.heard,WD.heard[hearers[0]])}</div>`:''}
+    <div class="sec"><h5>Who is speaking</h5>${seg(roles,t)}</div>
+    ${WD.gen.F+WD.gen.M+WD.gen.U?`<div class="sec"><h5>Women and men <em>of the speakers</em></h5>${seg(gens,gt)}</div>`:''}
+    <div class="sec"><h5>Spheres of life <em>mix of sphere tags on its uses</em></h5>${sphBar(WD.sph)}</div>
+    <div class="sec"><h5>Where it appears</h5>${bookStrip([...WD.books.entries()],'#F2EAE0')}</div>
+    ${pairs.length?`<div class="sec"><h5>Said from one to another</h5><div class="plist">${pairs.map(([e,n])=>{const p=P[e];return `<button class="pr" data-pair="${e}"><span class="nm"><span style="color:${RC[V[p.a].r]}">${esc(V[p.a].n)}</span>&nbsp;⇄&nbsp;<span style="color:${RC[V[p.b].r]}">${esc(V[p.b].n)}</span></span><span class="ct">${n}</span></button>`;}).join('')}</div></div>`:''}
+    <div class="sec"><h5>Every time it appears <em>tap to read the verse</em></h5>${occHTML(WD.occ,showAll?1e9:60)}</div>
+    <div class="actions"><button class="btn" data-act="clearword">Clear the word</button><button class="btn" data-act="link">Copy link</button></div>`;
+  openPanel(html,'#F2EAE0');animateCounts();writeHash();}
+function wordSectionVoice(i){const mine=WD.occ.filter(o=>o[1]>=0&&SP[o[1]][0]===i),said=mine.reduce((a,o)=>a+o[2],0),hl=WD.occ.filter(o=>o[1]>=0&&SP[o[1]][1].includes(i)),hd=hl.reduce((a,o)=>a+o[2],0);
+  if(!said&&!hd)return `<div class="sec wordsec"><h5>“${esc(WD.base)}”</h5><div class="empty">${esc(V[i].n)} never says or hears it.</div></div>`;
+  const to=new Map();mine.forEach(([vi,si,n])=>SP[si][1].forEach(t=>{if(t!==i)to.set(t,(to.get(t)||0)+n);}));
+  return `<div class="sec wordsec"><h5>“${esc(WD.base)}” in their words <em>${fmt(said)} said · ${fmt(hd)} heard</em></h5>
+    ${to.size?`<div class="tags">${[...to.entries()].sort((a,b)=>b[1]-a[1]).slice(0,6).map(([t,n])=>`<span class="tag">to ${esc(V[t].n)} · ${n}</span>`).join('')}</div>`:''}${occHTML(mine.length?mine:hl,20)}</div>`;}
+function wordSectionPair(e){const p=P[e],l=WD.occ.filter(o=>{if(o[1]<0)return false;const sp=SP[o[1]];return (sp[0]===p.a&&sp[1].includes(p.b))||(sp[0]===p.b&&sp[1].includes(p.a));});
+  return `<div class="sec wordsec"><h5>“${esc(WD.base)}” between them <em>${fmt(l.reduce((a,o)=>a+o[2],0))} times</em></h5>${l.length?occHTML(l,20):'<div class="empty">They never use it with each other.</div>'}</div>`;}
+
 /* ── hover tooltip and clicks from the scene ── */
 const tip=$('#tip');
 if(S.onHover)S.onHover((h,m)=>{if(!h||!m){tip.classList.remove('on');return;}
@@ -134,14 +228,143 @@ if(S.onHover)S.onHover((h,m)=>{if(!h||!m){tip.classList.remove('on');return;}
     tip.innerHTML=`<b style="color:${RC[v.r]}">${esc(v.n)}</b>${R1[v.r]} · ${v.w?fmt(v.w)+' words':'spoken to '+v.heard+' times'}${top!==undefined?`<br><em>Most with ${esc(V[other(top,h.i)].n)} (${pw(top)})</em>`:''}`;}
   else{const p=P[h.i],j=argmax(p.sph);tip.innerHTML=`<b>${esc(V[p.a].n)} ⇄ ${esc(V[p.b].n)}</b>${p.ab+p.ba} speeches · ${fmt(p.wab+p.wba)} words${j>=0?`<br><em>Mostly ${SPHN[j].toLowerCase()}</em>`:''}`;}
   const x=Math.min(innerWidth-300,m.x+16),y=Math.min(innerHeight-90,m.y+16);tip.style.transform=`translate(${x}px,${y}px)`;tip.classList.add('on');});
-if(S.onClick)S.onClick(h=>{if(!h)return;if(h.t==='v')openVoice(h.i);else openPair(h.i);});
+if(S.onClick)S.onClick(h=>{if(!h){if(mobile()&&panel.classList.contains('open'))closePanel();return;}if(h.t==='v')openVoice(h.i);else openPair(h.i);});
 
 /* ── panel helpers ── */
 const panel=$('#panel'),pb=$('#pbody');
-function insets(){if(!S.setInsets)return;const desk=innerWidth>=900;S.setInsets(desk&&!$('#rail').classList.contains('closed')?346:0,desk&&panel.classList.contains('open')?Math.min(596,innerWidth*.45):0);}
-function openPanel(html,c){pb.innerHTML=html;pb.scrollTop=0;panel.style.setProperty('--c',c||'#46D9A0');panel.classList.add('open');$('#intro').classList.add('gone');insets();}
-function closePanel(){panel.classList.remove('open');openState=null;writeHash();insets();}
-panel.querySelector('.x').onclick=()=>{closePanel();};
+const mobile=()=>innerWidth<900;
+function insets(){if(!S.setInsets)return;const desk=!mobile(),open=panel.classList.contains('open');
+  const top=$('#top').getBoundingClientRect().bottom;
+  S.setInsets(desk&&!$('#rail').classList.contains('closed')?346:0,desk&&open?Math.min(596,innerWidth*.45):0,!desk&&open?Math.max(0,innerHeight-panel.getBoundingClientRect().top):0,top);}
+/* the phone's Back gesture (and the browser's back button) closes the panel instead of leaving the page */
+function openPanel(html,c){pb.innerHTML=html;pb.scrollTop=0;panel.style.setProperty('--c',c||'#46D9A0');
+  if(!panel.classList.contains('open')&&!(history.state&&history.state.svp)){try{history.pushState({svp:1},'',location.href);}catch(e){}}
+  panel.classList.add('open');$('#intro').classList.add('gone');$('#tip').classList.remove('on');setTimeout(insets,60);setTimeout(insets,520);}
+function closePanel(fromPop){if(!panel.classList.contains('open'))return;panel.classList.remove('open','full');openState=null;
+  if(!fromPop&&history.state&&history.state.svp){try{history.back();}catch(e){}}else writeHash();insets();}
+addEventListener('popstate',()=>{if(vSkipPop){vSkipPop=false;return;}if(vEl.classList.contains('open')){closeVerse(true);return;}if(panel.classList.contains('open'))closePanel(true);});
+/* grab handle: tap to expand or shrink, swipe down to close */
+(()=>{const g=panel.querySelector('.grab');let y0=null;
+  g.addEventListener('pointerdown',e=>{y0=e.clientY;g.setPointerCapture(e.pointerId);});
+  g.addEventListener('pointerup',e=>{if(y0===null)return;const dy=e.clientY-y0;y0=null;
+    if(dy>60){if(panel.classList.contains('full'))panel.classList.remove('full');else closePanel();}
+    else if(dy<-40)panel.classList.add('full');else panel.classList.toggle('full');setTimeout(insets,480);});})();
+panel.querySelector('.x').onclick=()=>{closePanel();if(mobile()&&st.focus>=0)S.flyTo&&S.flyTo(st.focus,2.2);};
+/* ── verse pop-up: the verse in place, every voice in its colour ──
+   Words: Tyndale's NLT API, fetched as a verse opens (anonymous use: up to 50 verses a request and 500
+   requests a day per visitor; Tyndale closes the API on 1 January 2027). Colours: runs.js, SourceView's
+   speaker runs per verse, matched to the words (it holds no text). If the API can't be reached, the
+   pop-up shows the speech excerpt the page already holds and a Bible.com link. */
+const NLT_KEY='TEST',NLT_END=Date.UTC(2027,0,1);
+const OSIS={Gen:'Gen',Exo:'Exod',Lev:'Lev',Num:'Num',Deu:'Deut',Jos:'Josh',Jdg:'Judg',Rut:'Ruth','1Sa':'1Sam','2Sa':'2Sam','1Ki':'1Kgs','2Ki':'2Kgs','1Ch':'1Chr','2Ch':'2Chr',Ezr:'Ezra',Neh:'Neh',Est:'Esth',Job:'Job',Psa:'Ps',Pro:'Prov',Ecc:'Eccl',SoS:'Song',Isa:'Isa',Jer:'Jer',Lam:'Lam',Eze:'Ezek',Dan:'Dan',Hos:'Hos',Joe:'Joel',Amo:'Amos',Oba:'Obad',Jon:'Jonah',Mic:'Mic',Nah:'Nah',Hab:'Hab',Zep:'Zeph',Hag:'Hag',Zec:'Zech',Mal:'Mal',
+  Mat:'Matt',Mar:'Mark',Luk:'Luke',Joh:'John',Act:'Acts',Rom:'Rom','1Co':'1Cor','2Co':'2Cor',Gal:'Gal',Eph:'Eph',Php:'Phil',Col:'Col','1Th':'1Thes','2Th':'2Thes','1Ti':'1Tim','2Ti':'2Tim',Tit:'Titus',Phm:'Phlm',Heb:'Heb',Jam:'Jas','1Pe':'1Pet','2Pe':'2Pet','1Jn':'1Jn','2Jn':'2Jn','3Jn':'3Jn',Jud:'Jude',Rev:'Rev'};
+const vEl=$('#verse'),vScroll=vEl.querySelector('.vscroll'),VLS=new Map(),RP=[],NLTC=new Map();
+let vlN=0,VL=null,VI=0,vTok=0,vSkipPop=false,vRet=null,rLoad=null;
+/* lists the pop-up can step through: each link carries data-vl (its list) and data-vi (its place in it) */
+const vlist=o=>{const k='L'+(++vlN);VLS.set(k,o);if(VLS.size>80)VLS.delete(VLS.keys().next().value);return k;};
+const spanItem=(si,hl)=>{const s=SP[si],m=s&&String(s[3]).match(/^(\d+):(\d+)(?:\s*[-–]\s*(\d+))?/);return m?{b:s[2],c:+m[1],v1:+m[2],v2:Math.max(+m[2],+(m[3]||m[2])),si,hl}:null;};
+const occList=list=>{const hl=WD?new Set(WD.forms):null;return {label:WD?`“${WD.base}”`:'Verses',n:list.length,item:k=>{const I=wordIndex(),[vi,si]=list[k];return {b:I.vb[vi],c:I.vc[vi],v1:I.vv[vi],v2:I.vv[vi],si,hl};}};};
+const spanList=(sis,label)=>{const hl=WD?new Set(WD.forms):null;return {label,n:sis.length,item:k=>spanItem(sis[k],hl)};};
+const bookByName=n=>{const f=x=>x.toLowerCase().replace(/[^a-z0-9]/g,'').replace(/s$/,''),t=f(n);return B.findIndex(b=>{const u=f(b.n);return u===t||u.startsWith(t)||t.startsWith(u);});};
+const devItem=d=>{const si=d.spans&&d.spans.length?d.spans[0]:-1,m=String(d.r).match(/^(.+?)\s+(\d+)[:.](?:(\d+)|title)[a-z]?(?:\s*[-–]\s*(\d+))?/i);if(!m)return null;
+  const b=si>=0?SP[si][2]:bookByName(m[1]);if(b<0)return null;const v1=m[3]?+m[3]:0;return {b,c:+m[2],v1,v2:m[4]?Math.max(v1,+m[4]):v1,si,hl:null,dev:d};};
+const devList=ds=>({label:'Sphere key passages',n:ds.length,item:k=>devItem(ds[k])});
+const bcUrl=it=>`https://www.bible.com/bible/116/${B[it.b].u}.${it.c}.${Math.max(1,it.v1)}.NLT`;
+
+/* speaker runs: per verse, [speech or -1 for narration, word count, first two letters of the run's first word] */
+function loadRuns(){if(window.REL_RUNS)return Promise.resolve();if(rLoad)return rLoad;
+  rLoad=new Promise((res,rej)=>{window.__relRunsReady=res;const sc=document.createElement('script');sc.src='runs.js';sc.onerror=()=>{rLoad=null;rej(new Error('runs.js missing'));};document.head.appendChild(sc);});return rLoad;}
+function runsFor(b,c,v){const R=window.REL_RUNS;if(!R)return null;
+  if(!RP[b]){const m=new Map();let ch=0;(R.b[b]||'').split(';').forEach(t=>{if(!t)return;if(t[0]==='@'){ch=parseInt(t.slice(1),36);return;}
+      const q=t.indexOf('='),r=t.slice(q+1);
+      m.set(ch+'.'+parseInt(t.slice(0,q),36),r.includes('.')?r.split(',').map(x=>{const d=x.indexOf('.'),sl=x.indexOf('/');return [d>0?parseInt(x.slice(0,d),36):-1,parseInt(x.slice(d+1,sl<0?x.length:sl),36),sl<0?'':x.slice(sl+1)];}):[[parseInt(r,36),0,'']]);});
+    RP[b]=m;}
+  return RP[b].get(c+'.'+v)||null;}
+
+/* Tyndale's passage HTML -> Map("chapter.verse" -> text); poetry lines kept as \n, a psalm's title as verse 0 */
+function flatText(el){let s='';(function walk(n){n.childNodes.forEach(k=>{if(k.nodeType===3){s+=k.nodeValue.replace(/\s+/g,' ');return;}if(k.nodeType!==1)return;
+    const blk=/^(P|DIV|LI)$/.test(k.tagName),line=blk&&/poet|selah/.test(k.className);s+=line?'\n':blk?' ':'';walk(k);s+=line?'\n':blk?' ':'';});})(el);
+  return s.split('\n').map(l=>l.replace(/ +/g,' ').trim()).filter(Boolean).join('\n');}
+/* split at the verse markers first: Tyndale's paragraphs stay open across verses, and parsed as one
+   document the browser would nest each verse inside the one before it */
+function parseNLT(html){const out=new Map(),re=/<verse_export\b([^>]*)>([\s\S]*?)<\/verse_export>/g;let m;
+  while((m=re.exec(html))){const c=+((m[1].match(/\bch="(\d+)"/)||[])[1]),v=+((m[1].match(/\bvn="(\d+)"/)||[])[1]);if(!c||isNaN(v))continue;
+    const tp=document.createElement('template');tp.innerHTML=m[2];const ve=tp.content;
+    ve.querySelectorAll('.tn,.a-tn,.vn,h1,h2,h3,h4,h5,.chapter-number,.subhead').forEach(n=>n.remove());
+    ve.querySelectorAll('.sc,.red-sc').forEach(n=>{n.textContent=n.textContent.toUpperCase();});
+    const t=ve.querySelector('.psa-title');if(t){out.set(c+'.0',flatText(t));t.remove();}
+    out.set(c+'.'+v,flatText(ve));}
+  return out;}
+function fetchNLT(b,c,a,z){const o=OSIS[B[b].c];if(!o||Date.now()>=NLT_END)return Promise.reject(new Error('unavailable'));
+  const ref=`${o}.${c}.${a}-${z}`;if(NLTC.has(ref))return NLTC.get(ref);
+  const ctl=typeof AbortController==='function'?new AbortController():null,tm=setTimeout(()=>ctl&&ctl.abort(),9000);
+  const p=fetch(`https://api.nlt.to/api/passages?ref=${encodeURIComponent(ref)}&version=NLT&key=${NLT_KEY}`,ctl?{signal:ctl.signal}:{})
+    .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.text();}).then(parseNLT)
+    .then(m=>{if(!m.size)throw new Error('no verses');return m;}).catch(e=>{NLTC.delete(ref);throw e;}).finally(()=>clearTimeout(tm));
+  NLTC.set(ref,p);return p;}
+
+/* paint one verse: tokens split like the dataset (apostrophes and dashes split words), runs placed by
+   word count, or re-anchored on each run's first two letters where Tyndale's wording has changed */
+const TOK=/[\p{L}\p{N}]+(?:[.,:]\p{N}+)*/gu,normW=w=>w.toLowerCase().replace(/[^0-9a-z]/g,'');
+function colourVerse(text,runs,hl,st8){const toks=[...text.matchAll(TOK)].map(m=>({s:m.index,e:m.index+m[0].length,w:m[0]})),M=toks.length;
+  const starts=[{si:runs?runs[0][0]:-1,t:0}];
+  if(runs&&runs.length>1){const N=runs.reduce((a,r)=>a+r[1],0);let acc=0,shift=0;
+    for(let k=1;k<runs.length;k++){acc+=runs[k-1][1];const prev=starts[starts.length-1].t;let pos=-1;
+      if(M===N)pos=acc;
+      else{const g=acc+shift,fp=runs[k][2];for(let d=0;d<=4&&pos<0;d++)for(const j of d?[g-d,g+d]:[g])if(j>prev&&j<M&&normW(toks[j].w).startsWith(fp)){pos=j;break;}
+        if(pos<0)pos=Math.min(M,Math.max(prev+1,Math.round(acc*M/N)));shift=pos-acc;}
+      starts.push({si:runs[k][0],t:pos});}}
+  /* where each run starts in the text: an opening quote goes with the new speaker, closing punctuation stays behind */
+  const cuts=starts.map((r,k)=>{if(!k)return 0;const t=toks[r.t];if(!t)return text.length;const pe=r.t>0?toks[r.t-1].e:0,ws=text.slice(pe,t.s).search(/\s/);return ws<0?t.s:pe+ws+1;});
+  let html='';
+  starts.forEach((r,k)=>{const a=cuts[k],z=k+1<cuts.length?cuts[k+1]:text.length;if(z<=a)return;
+    const spk=r.si>=0?SP[r.si][0]:-1,v=spk>=0?V[spk]:null;let seg='',p=a;
+    if(v&&spk!==st8.last){seg+=`<span class="vlab">${esc(v.n)}</span>`;st8.last=spk;}
+    for(const t of toks){if(t.s<a)continue;if(t.s>=z)break;seg+=esc(text.slice(p,t.s));
+      const caps=t.w.length>1&&/[A-Z]/.test(t.w)&&t.w===t.w.toUpperCase(),w=caps?`<span class="sc">${esc(t.w[0]+t.w.slice(1).toLowerCase())}</span>`:esc(t.w);
+      seg+=hl&&hl.has(t.w.toLowerCase())?`<mark>${w}</mark>`:w;p=t.e;}
+    seg+=esc(text.slice(p,z));
+    html+=`<span class="r${v?'':' n'}" style="--c:${v?RC[v.r]:'var(--narr)'}"${v?` title="${esc(v.n)}"`:''}>${seg.replace(/\n/g,'<br>')}</span>`;});
+  return html;}
+
+function whoHTML(it){let h='';if(it.dev)h+=`<span class="dvt">${esc(it.dev.t)}</span>`;
+  if(it.si>=0){const s=SP[it.si],spk=s[0],v=V[spk],aud=s[1].filter(t=>t!==spk).slice(0,3).map(t=>V[t].n);
+    if(v)h+=`<span style="--c:${RC[v.r]}"><i></i><b>${esc(v.n)}</b>${aud.length?`&nbsp;→ ${esc(aud.join(', '))}`:''}</span>`;}
+  else if(!it.dev)h+=`<span style="--c:var(--narr)"><i></i><b>Narration</b></span>`;
+  return h;}
+function renderVerse(){const L=VL,k=VI,n=L.n,it=L.item(k),tok=++vTok,tx=$('#vtext');
+  $('#vpos').textContent=n>1?`${L.label} · ${fmt(k+1)} of ${fmt(n)}`:L.label;
+  $('#vprev').disabled=k<=0;$('#vnext').disabled=k>=n-1;vScroll.scrollTop=0;
+  if(!it){$('#vref').textContent='';$('#vwho').innerHTML='';tx.innerHTML='<div class="vnote">This reference can’t be shown here.</div>';return;}
+  const bn=B[it.b].n==='Psalms'?'Psalm':B[it.b].n,bc=bcUrl(it),spk=it.si>=0?SP[it.si][0]:-1;
+  $('#vref').textContent=`${bn} ${it.c}${it.v1?`:${it.v1}${it.v2>it.v1?'–'+it.v2:''}`:' (title)'}`;
+  vEl.querySelector('.vbox').style.setProperty('--c',spk>=0&&V[spk]?RC[V[spk].r]:'#F2EAE0');
+  $('#vkick').innerHTML=`<i></i>${it.dev?'Sphere key passage':it.si>=0&&it.v2>it.v1?'Speech':'Verse'}`;
+  $('#vwho').innerHTML=whoHTML(it);$('#vbc').href=bc;
+  tx.innerHTML='<div class="vload" aria-label="Loading the verse"><i></i><i></i><i></i></div>';
+  const a=Math.max(1,it.v1-1),cap=it.v2-a+2>45,z=cap?a+44:it.v2+1;
+  Promise.all([fetchNLT(it.b,it.c,a,z),loadRuns().catch(()=>null)]).then(([m])=>{if(tok!==vTok)return;
+    const st8={last:-1};let h='';
+    m.forEach((text,key)=>{const v=+key.split('.')[1],tg=v>=it.v1&&v<=it.v2;
+      h+=`<div class="vv${tg?' tg':' ctx'}${v?'':' ttl'}">${v?`<sup>${v}</sup>`:''}${colourVerse(text,runsFor(it.b,it.c,v),tg?it.hl:null,st8)}</div>`;});
+    if(cap)h+=`<div class="vnote">This speech runs on to verse ${it.v2}. <a href="${bc}" target="_blank" rel="noopener">Keep reading on Bible.com ↗</a></div>`;
+    tx.innerHTML=h;const t=tx.querySelector('.tg');if(t&&t.offsetTop>vScroll.clientHeight*.55)vScroll.scrollTop=t.offsetTop-70;})
+  .catch(()=>{if(tok!==vTok)return;const s=it.si>=0?SP[it.si]:null,v=s?V[s[0]]:null;
+    tx.innerHTML=`${s&&s[6]?`<div class="vv tg"><span class="r" style="--c:${v?RC[v.r]:'var(--narr)'}">“${esc(s[6])}”</span></div>`:''}<div class="vnote">${Date.now()>=NLT_END?'Tyndale closed its NLT API on 1 January 2027, so this shows the start of the speech only.':'Tyndale’s NLT service didn’t answer just now, so this shows the start of the speech only.'} <a href="${bc}" target="_blank" rel="noopener">Read the whole verse on Bible.com ↗</a></div>`;});}
+
+function openVerse(key,k){const L=VLS.get(key);if(!L||!L.n)return;VL=L;VI=Math.max(0,Math.min(L.n-1,k));
+  if(!vEl.classList.contains('open')){vRet=document.activeElement;vEl.classList.add('open');vEl.setAttribute('aria-hidden','false');$('#tip').classList.remove('on');
+    try{history.pushState({svv:1},'',location.href);}catch(e){}}
+  renderVerse();setTimeout(()=>{try{vEl.querySelector('.x').focus({preventScroll:true});}catch(e){}},40);}
+/* closing goes back one step in history, so the phone's Back gesture and the ✕ do the same thing */
+function closeVerse(fromPop){if(!vEl.classList.contains('open'))return;vEl.classList.remove('open');vEl.setAttribute('aria-hidden','true');vTok++;
+  if(!fromPop&&history.state&&history.state.svv){vSkipPop=true;try{history.back();}catch(e){vSkipPop=false;}}
+  if(vRet&&document.contains(vRet))try{vRet.focus({preventScroll:true});}catch(e){}}
+const vStep=d=>{if(!VL)return;const k=VI+d;if(k<0||k>=VL.n)return;VI=k;renderVerse();};
+$('#vprev').onclick=()=>vStep(-1);$('#vnext').onclick=()=>vStep(1);
+vEl.querySelectorAll('[data-vclose]').forEach(b=>b.addEventListener('click',()=>closeVerse()));
+/* a plain click opens the pop-up; Cmd/Ctrl/Shift-click still opens Bible.com in a new tab */
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-vl]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button)return;e.preventDefault();openVerse(a.dataset.vl,+a.dataset.vi);});
 let openState=null;
 function statHTML(items){return `<div class="stats">${items.map(([n,l])=>`<div class="st"><b data-count="${n}">0</b><span>${l}</span></div>`).join('')}</div>`;}
 function animateCounts(){pb.querySelectorAll('[data-count]').forEach(el=>{const t=+el.dataset.count,t0=performance.now();(function f(now){const p=Math.min(1,(now-t0)/1100),e=1-Math.pow(1-p,3);el.textContent=fmt(t*e);if(p<1)requestAnimationFrame(f);})(t0);});}
@@ -157,8 +380,8 @@ function roseSVG(sph,total,c){const tot=Math.max(1,total),R0=18,R1=92;let s='';
   return `<svg viewBox="-12 -12 224 224" width="200" height="200" aria-label="Sphere fingerprint">${s}<circle cx="100" cy="100" r="${R0-3}" fill="${c}" opacity=".9"/></svg>`;}
 function bookStrip(books,c){const m=new Map(books),max=Math.max(1,...books.map(b=>b[1]));
   return `<div class="bookstrip" style="--c:${c}">${B.map((b,i)=>{const w=m.get(i)||0,h=w?Math.max(6,Math.sqrt(w/max)*100):0;return `<span class="${i>=NT0?'nt':''}" title="${esc(b.n)}${w?': '+fmt(w)+' words':''}" style="height:100%">${w?`<b style="height:${h}%;animation-delay:${i*8}ms"></b>`:''}</span>`;}).join('')}</div><div class="bsl"><span>Genesis</span><span>Malachi · Matthew</span><span>Revelation</span></div>`;}
-function quote(si,c,label){if(si===null||si===undefined)return '';const s=SP[si];
-  return `<div class="quote" style="--c:${c}">“${esc(s[6]||'…')}”<div class="ref"><span>${esc(label)} · ${esc(refText(si))} · ${fmt(s[4])} words</span><a href="${bibleUrl(si)}" target="_blank" rel="noopener">Read ↗</a></div></div>`;}
+function quote(si,c,label){if(si===null||si===undefined)return '';const s=SP[si],k=vlist(spanList([si],label));
+  return `<div class="quote" style="--c:${c}">“${esc(s[6]||'…')}”<div class="ref"><span>${esc(label)} · ${esc(refText(si))} · ${fmt(s[4])} words</span><a href="${bibleUrl(si)}" target="_blank" rel="noopener" data-vl="${k}" data-vi="0">Read ›</a></div></div>`;}
 function egoSVG(i,list){const c=RC[V[i].r],n=list.length;if(!n)return '';const mx=Math.max(...list.map(pw));let s='';
   list.forEach((e,k)=>{const j=other(e,i),a=(k/n)*Math.PI*2-Math.PI/2,x=100+78*Math.cos(a),y=100+78*Math.sin(a),w=.8+5*Math.sqrt(pw(e)/mx);
     s+=`<line x1="100" y1="100" x2="${x}" y2="${y}" stroke="${RC[V[j].r]}" stroke-opacity=".55" stroke-width="${w}" style="stroke-dasharray:120;stroke-dashoffset:120;animation:dash .9s ${k*45}ms var(--out) forwards"/>`;});
@@ -177,11 +400,12 @@ function openVoice(i,fly=true){const v=V[i],c=RC[v.r];openState={t:'v',i};focus(
   const plist=top.map(e=>{const j=other(e,i),p=P[e],out=p.a===i?p.ab:p.ba,inn=p.a===i?p.ba:p.ab;
     return `<button class="pr" data-pair="${e}"><span class="nm" style="color:${RC[V[j].r]}"><i></i><span style="color:#EEF3EF">${esc(V[j].n)}</span></span><span class="ct">${out}→ ←${inn}</span>
       <span class="bars"><span style="width:${out/mx*100}%;background:${c}"></span><span style="width:${inn/mx*100}%;background:${RC[V[j].r]};opacity:.6"></span></span></button>`;}).join('');
-  const devs=(v.dev||[]).map(d=>D.devotions[d]).filter((d,k,a)=>a.findIndex(x=>x.id===d.id)===k).slice(0,8);
+  const devs=(v.dev||[]).map(d=>D.devotions[d]).filter((d,k,a)=>a.findIndex(x=>x.id===d.id)===k).slice(0,8),dk=devs.length?vlist(devList(devs)):'';
   const html=`<div class="p-kicker" style="--c:${c}"><i></i>${R1[v.r]}${v.rank?` · #${v.rank} by words`:''}</div>
     <h2 class="p-name${v.n.length>22?' sm':''}">${esc(v.n)}</h2><div class="tags">${tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>
     ${statHTML([[v.w,'words spoken'],[v.sp,'speeches'],[v.heard,'times spoken to'],[adj[i].length,'conversation partners']])}
-    ${v.ins.length?`<div class="ins" style="--c:${c}">${v.ins.map(t=>`<div class="in">${esc(t)}</div>`).join('')}</div>`:''}
+    ${WD?wordSectionVoice(i):''}
+    ${v.ins.length?`<div class="ins${WD?' sec':''}" style="--c:${c}">${v.ins.map(t=>`<div class="in">${esc(t)}</div>`).join('')}</div>`:''}
     ${top.length?`<div class="sec"><h5>Who they spoke with <em>speeches out → ← in</em></h5><div class="two"><div>${egoSVG(i,top)}</div><div class="plist">${plist}</div></div></div>`:''}
     ${v.w?`<div class="sec"><h5>Signature words</h5>${cloudHTML(v.cloud,c)}</div>
     <div class="sec"><h5>Sphere fingerprint <em>words touching each sphere</em></h5><div class="two"><div>${roseSVG(v.sph,v.w,c)}</div><div>${sphBar(v.sph)}</div></div></div>
@@ -189,23 +413,24 @@ function openVoice(i,fly=true){const v=V[i],c=RC[v.r];openState={t:'v',i};focus(
     <div class="sec"><h5>First words</h5>${quote(v.first,c,'First heard')}</div>
     ${v.longest!==v.first?`<div class="sec"><h5>Longest speech</h5>${quote(v.longest,c,'Longest')}</div>`:''}`
     :`<div class="sec"><h5>Spoken to, never speaks</h5><div class="empty">${esc(v.n)} never speaks in the text, but is addressed ${v.heard} times by ${adj[i].length} voices.</div></div>`}
-    ${devs.length?`<div class="sec"><h5>Sphere key passages <em>teaching by David Joel Hamilton</em></h5>${devs.map(d=>{const k=SPH.indexOf(d.s);
-      return `<div class="dev"><span class="sp" style="background:${k>=0?SPHC[k]:'#B9C4BF'}">${esc(d.s.slice(0,3).toUpperCase())}</span><span class="tt">${esc(d.t)}<small>${esc(d.r)}</small></span>${d.yt?`<a href="${esc(d.yt)}" target="_blank" rel="noopener">Watch ▶</a>`:''}</div>`;}).join('')}</div>`:''}
+    ${devs.length?`<div class="sec"><h5>Sphere key passages <em>teaching by David Joel Hamilton</em></h5>${devs.map((d,j)=>{const k=SPH.indexOf(d.s),it=devItem(d);
+      return `<div class="dev"><span class="sp" style="background:${k>=0?SPHC[k]:'#B9C4BF'}">${esc(d.s.slice(0,3).toUpperCase())}</span>${it?`<a class="tt" href="${bcUrl(it)}" target="_blank" rel="noopener" data-vl="${dk}" data-vi="${j}">${esc(d.t)}<small>${esc(d.r)} ›</small></a>`:`<span class="tt">${esc(d.t)}<small>${esc(d.r)}</small></span>`}${d.yt?`<a href="${esc(d.yt)}" target="_blank" rel="noopener">Watch ▶</a>`:''}</div>`;}).join('')}</div>`:''}
     <div class="actions"><button class="btn pri" data-act="focus">Focus in the constellation</button><button class="btn" data-act="link">Copy link</button></div>`;
   openPanel(html,c);animateCounts();writeHash();}
 
 /* ── conversation panel ── */
 function openPair(e,showAll=false){const p=P[e],A=V[p.a],Bv=V[p.b],ca=RC[A.r],cb=RC[Bv.r];openState={t:'e',i:e};
   if(st.focus!==p.a&&st.focus!==p.b)focus(p.a,false);
-  const tot=Math.max(1,p.wab+p.wba),list=showAll?p.spans:p.spans.slice(0,36);let lastBook=-1;
-  const tl=list.map(si=>{const s=SP[si],spk=s[0],isA=spk===p.a,c=isA?ca:cb,hd=s[2]!==lastBook?`<div class="bookhd">${esc(B[s[2]].n)}</div>`:'';lastBook=s[2];
-    return `${hd}<div class="ln${isA?'':' r'}" style="--c:${c}"><div class="who">${esc(V[spk]?V[spk].n:'')} → ${esc(isA?Bv.n:A.n)}</div><div class="bub">${esc(s[6]||'…')}</div><div class="rf"><a href="${bibleUrl(si)}" target="_blank" rel="noopener">${esc(refText(si))} ↗</a> · ${fmt(s[4])} words</div></div>`;}).join('');
+  const tot=Math.max(1,p.wab+p.wba),list=showAll?p.spans:p.spans.slice(0,36),pk=vlist(spanList(p.spans,`${A.n} ⇄ ${Bv.n}`));let lastBook=-1;
+  const tl=list.map((si,k)=>{const s=SP[si],spk=s[0],isA=spk===p.a,c=isA?ca:cb,hd=s[2]!==lastBook?`<div class="bookhd">${esc(B[s[2]].n)}</div>`:'';lastBook=s[2];
+    return `${hd}<div class="ln${isA?'':' r'}" style="--c:${c}"><div class="who">${esc(V[spk]?V[spk].n:'')} → ${esc(isA?Bv.n:A.n)}</div><div class="bub">${esc(s[6]||'…')}</div><div class="rf"><a href="${bibleUrl(si)}" target="_blank" rel="noopener" data-vl="${pk}" data-vi="${k}">${esc(refText(si))} ›</a> · ${fmt(s[4])} words</div></div>`;}).join('');
   const html=`<div class="p-kicker" style="--c:#F2EAE0"><i></i>Conversation</div>
     <div class="duo"><div class="who" style="--c:${ca}"><small>${R1[A.r]}</small><button data-voice="${p.a}"><b>${esc(A.n)}</b></button></div><div class="arr">⇄</div>
       <div class="who" style="--c:${cb}"><small>${R1[Bv.r]}</small><button data-voice="${p.b}"><b>${esc(Bv.n)}</b></button></div></div>
     ${statHTML([[p.ab,`${A.n.split(' ')[0]} → ${Bv.n.split(' ')[0]}`],[p.ba,`${Bv.n.split(' ')[0]} → ${A.n.split(' ')[0]}`],[p.wab+p.wba,'words between them'],[p.books.length,'books']])}
     <div class="sec"><h5>Who does the talking</h5><div class="balance"><span style="flex:${p.wab||0.001};background:${ca}"></span><span style="flex:${p.wba||0.001};background:${cb}"></span></div>
       <div class="blab"><span>${esc(A.n)} ${Math.round(100*p.wab/tot)}%</span><span>${esc(Bv.n)} ${Math.round(100*p.wba/tot)}%</span></div></div>
+    ${WD?wordSectionPair(e):''}
     ${p.ins.length?`<div class="ins sec" style="--c:${ca}">${p.ins.map(t=>`<div class="in">${esc(t)}</div>`).join('')}</div>`:''}
     <div class="sec"><h5>Spheres of life in this relationship <em>mix of sphere tags</em></h5>${sphBar(p.sph)}</div>
     <div class="sec"><h5>Words that define it</h5>${cloudHTML(p.cloud,ca)}</div>
@@ -213,7 +438,10 @@ function openPair(e,showAll=false){const p=P[e],A=V[p.a],Bv=V[p.b],ca=RC[A.r],cb
       ${!showAll&&p.spans.length>36?`<button class="btn more" data-more="${e}">Show all ${p.spans.length}</button>`:''}</div></div>
     <div class="actions"><button class="btn pri" data-voice="${p.a}">Open ${esc(A.n)}</button><button class="btn" data-voice="${p.b}">Open ${esc(Bv.n)}</button><button class="btn" data-act="link">Copy link</button></div>`;
   openPanel(html,ca);animateCounts();writeHash();}
-pb.addEventListener('click',e=>{const t=e.target.closest('[data-pair],[data-voice],[data-act],[data-more]');if(!t)return;
+pb.addEventListener('click',e=>{const t=e.target.closest('[data-pair],[data-voice],[data-act],[data-more],[data-form],[data-word-all]');if(!t)return;
+  if(t.dataset.form!==undefined){const f=t.dataset.form,fs=WD.forms.includes(f)?WD.forms.filter(x=>x!==f):[...WD.forms,f];if(!fs.length)return;WD=computeWord(fs,WD.base);apply();openWord();return;}
+  if(t.dataset.wordAll!==undefined){openWord(true);return;}
+  if(t.dataset.act==='clearword'){exitWord();return;}
   if(t.dataset.pair!==undefined)openPair(+t.dataset.pair);else if(t.dataset.voice!==undefined)openVoice(+t.dataset.voice);
   else if(t.dataset.more!==undefined)openPair(+t.dataset.more,true);
   else if(t.dataset.act==='focus'&&openState&&openState.t==='v'){focus(openState.i);}
@@ -234,16 +462,17 @@ const M=D.meta;
 $('#about-body').innerHTML=`<h3>What you're looking at</h3><p>Every voice in the Bible as a star, and every pair of voices that speak to each other as a thread. A star's size is the number of words that voice speaks. Its colour is its role, as in SourceView Together: God (God, Jesus and the Spirit), the main characters, everyone else, and the narrator. Rings are people who are spoken to but never speak.</p>
   <h3>The numbers</h3><ul><li><b>${fmt(M.voices)}</b> voices: ${fmt(M.speakers)} who speak and ${fmt(M.voices-M.speakers)} who are only spoken to.</li><li><b>${fmt(M.speeches)}</b> speeches, each with a speaker and, for most, an audience.</li><li><b>${fmt(M.pairs)}</b> relationships between voices who speak to each other.</li><li><b>${fmt(M.words)}</b> words, each tagged to the spheres of life it speaks to.</li></ul>
   <h3>How it was made</h3><p>From the SourceView research: about 40,000 hours by 200+ researchers in 50 nations, who attributed every word of the New Living Translation to its speaker and audience and tagged it to seven spheres of society. The sphere key passages and their video teaching are by Nathaniel Baldock and David Joel Hamilton.</p>
-  <h3>Worth knowing</h3><ul><li>A quotation inside a speech stays with the speaker. Psalm 91 is the psalmist throughout, even where it quotes God.</li><li>Groups such as "The Disciples" and "The Crowd" count as voices.</li><li>SourceView Together counts 774 voices across its 365 stories; this page counts every speaker in the full dataset.</li><li>Quotations are short excerpts. Use the Read links for the full passage on Bible.com.</li></ul>
-  <p style="margin-top:18px;font-size:12.5px;color:var(--ink-3)">Scripture quotations are taken from the Holy Bible, New Living Translation, copyright © 1996, 2004, 2015 by Tyndale House Foundation. Used by permission of Tyndale House Publishers, Carol Stream, Illinois 60188. All rights reserved. Source: ${esc(M.source)}.</p>`;
+  <h3>Word search</h3><p>Type any word (very common ones like "the" and "and" are left out) to light up who says it, who they say it to, where it appears and which spheres of life it touches. Tap a form such as "joyful" to fold it in. The word index records which words appear in which verse and speech, not their order, so it can't be used to rebuild the text. Words in book titles and introductions without a verse number aren't indexed.</p>
+  <h3>Worth knowing</h3><ul><li>A quotation inside a speech stays with the speaker. Psalm 91 is the psalmist throughout, even where it quotes God.</li><li>Groups such as "The Disciples" and "The Crowd" count as voices.</li><li>SourceView Together counts 774 voices across its 365 stories; this page counts every speaker in the full dataset.</li><li>Quotations in the panels are short excerpts. Tap any reference to read the whole verse in place, every voice in its colour: the words come from Tyndale's NLT API, the colours from SourceView's word-level tags. Cmd- or Ctrl-click opens Bible.com instead.</li></ul>
+  <p style="margin-top:18px;font-size:12.5px;color:var(--ink-3)">Scripture quotations are taken from the Holy Bible, New Living Translation, copyright © 1996, 2004, 2015 by Tyndale House Foundation. Used by permission of Tyndale House Publishers, Carol Stream, Illinois 60188. All rights reserved. Verse text in the pop-up is fetched from Tyndale's NLT API at api.nlt.to. Source: ${esc(M.source)}.</p>`;
 $('#btn-about').onclick=()=>{const a=$('#about');a.style.display=a.style.display==='flex'?'none':'flex';};
 
 /* ── links: #v=<id> or #p=<idA>.<idB>, plus filters ── */
 function writeHash(){const q=new URLSearchParams();if(openState&&openState.t==='v')q.set('v',V[openState.i].id);else if(openState&&openState.t==='e')q.set('p',V[P[openState.i].a].id+'.'+V[P[openState.i].b].id);
   else if(st.focus>=0)q.set('f',V[st.focus].id);
   const f0=fresh();const ser=(k,s)=>{const a=[...s].sort().join(',');if(a!==[...f0[k]].sort().join(','))q.set(k,a||'none');};
-  ['roles','g','nat','sph','books','voc'].forEach(k=>ser(k,st[k]));if(st.test!=='all')q.set('test',st.test);if(st.era[0]||st.era[1]!==EV.length-1)q.set('era',st.era.join('-'));if(st.min)q.set('min',st.min);if(st.sc)q.set('sc',1);
-  const h=q.toString();try{history.replaceState(null,'',h?'#'+h:location.pathname+location.search);}catch(e){}}
+  ['roles','g','nat','sph','books','voc'].forEach(k=>ser(k,st[k]));if(WD){q.set('w',WD.forms.join(','));if(WD.base!==WD.forms[0])q.set('wb',WD.base);}if(st.test!=='all')q.set('test',st.test);if(st.era[0]||st.era[1]!==EV.length-1)q.set('era',st.era.join('-'));if(st.min)q.set('min',st.min);if(st.sc)q.set('sc',1);
+  const h=q.toString();try{history.replaceState(history.state,'',h?'#'+h:location.pathname+location.search);}catch(e){}}
 function readHash(){const q=new URLSearchParams(location.hash.slice(1));const num=['sph','books','voc'];
   ['roles','g','nat','sph','books','voc'].forEach(k=>{if(q.has(k)){const v=q.get(k);st[k]=new Set(v==='none'?[]:v.split(',').map(x=>num.includes(k)?+x:x));}});
   if(q.has('test'))st.test=q.get('test');if(q.has('era'))st.era=q.get('era').split('-').map(Number);if(q.has('min'))st.min=+q.get('min');if(q.has('sc'))st.sc=true;
@@ -251,6 +480,7 @@ function readHash(){const q=new URLSearchParams(location.hash.slice(1));const nu
 
 /* ── keys ── */
 document.addEventListener('keydown',e=>{const typing=/INPUT|TEXTAREA/.test(document.activeElement.tagName);
+  if(vEl.classList.contains('open')){if(e.key==='Escape'){e.preventDefault();closeVerse();}else if(e.key==='ArrowLeft')vStep(-1);else if(e.key==='ArrowRight')vStep(1);return;}
   if(e.key==='/'&&!typing){e.preventDefault();$('#search').focus();return;}
   if(e.key==='Escape'){if(panel.classList.contains('open')){closePanel();return;}if($('#about').style.display==='flex'){$('#about').style.display='none';return;}
     if($('#sheet').classList.contains('open')){$('#sheet').classList.remove('open');return;}if(st.focus>=0)focus(-1);return;}
@@ -265,6 +495,7 @@ const q=readHash();renderFilters();apply(false);insets();addEventListener('resiz
 const goIntro=()=>$('#intro').classList.add('gone');setTimeout(goIntro,3600);addEventListener('pointerdown',goIntro,{once:true});
 setTimeout(()=>{if(q.get('v')&&byId.has(q.get('v')))openVoice(byId.get(q.get('v')));
   else if(q.get('p')){const [a,b]=q.get('p').split('.').map(x=>byId.get(x));const e=P.findIndex(p=>(p.a===a&&p.b===b)||(p.a===b&&p.b===a));if(e>=0)openPair(e);}
-  else if(q.get('f')&&byId.has(q.get('f')))focus(byId.get(q.get('f')));},q.toString()?2600:0);
+  else if(q.get('f')&&byId.has(q.get('f'))&&!q.get('w'))focus(byId.get(q.get('f')));},q.toString()?2600:0);
+if(q.get('w'))setTimeout(()=>enterWord(q.get('w').split(','),!q.get('v')&&!q.get('p'),q.get('wb')||undefined),q.get('v')||q.get('p')?1200:2400);
 if(S.failed){document.body.insertAdjacentHTML('beforeend','<div class="glass" style="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:20px 24px;border-radius:16px;z-index:30;max-width:420px;font:600 14px/1.5 Manrope,sans-serif">This browser can\'t show the 3D view. Use the List button to explore every voice.</div>');}
 })();

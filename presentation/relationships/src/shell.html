@@ -5,7 +5,7 @@
 <header id="top" class="glass">
   <div class="brand"><img data-logo alt="SourceView"><b>SourceView</b><i>Relationships</i></div>
   <div id="search-wrap">
-    <input id="search" type="search" autocomplete="off" spellcheck="false" placeholder="Search a voice, a vocation or a book" aria-label="Search voices">
+    <input id="search" type="search" autocomplete="off" spellcheck="false" placeholder="Search a voice or any word: joy, faith, king…" aria-label="Search voices">
     <kbd>/</kbd>
     <div id="results" class="glass" role="listbox"></div>
   </div>
@@ -36,7 +36,18 @@
   <div class="hint">Size = words spoken · thread = they spoke<br>Drag to orbit · scroll to zoom · click anything</div>
 </div>
 
-<section id="panel" class="glass" aria-live="polite"><button class="x" aria-label="Close">✕</button><div id="pbody"></div></section>
+<section id="panel" class="glass" aria-live="polite"><div class="grab" aria-hidden="true"></div><button class="x" aria-label="Close and return to the constellation">✕</button><div id="pbody"></div></section>
+<div id="verse" aria-hidden="true">
+  <div class="vback" data-vclose></div>
+  <section class="vbox glass" role="dialog" aria-modal="true" aria-labelledby="vref">
+    <button class="x" data-vclose aria-label="Close the verse">✕</button>
+    <div class="vscroll"><div class="p-kicker" id="vkick"><i></i>Verse</div><h2 class="vref" id="vref"></h2><div class="vwho" id="vwho"></div><div class="vtext" id="vtext"></div></div>
+    <footer class="vfoot">
+      <div class="vnav"><button class="btn" id="vprev" aria-label="Previous">‹ Prev</button><span id="vpos"></span><button class="btn" id="vnext" aria-label="Next">Next ›</button></div>
+      <div class="vcred"><span>NLT text © Tyndale House Foundation, from Tyndale’s NLT API · colours: SourceView</span><a id="vbc" target="_blank" rel="noopener">Bible.com ↗</a></div>
+    </footer>
+  </section>
+</div>
 <section id="sheet" class="glass"><header><span>Voices in view</span><button class="tbtn" data-close>Close ✕</button></header><div class="scroll" id="sheet-body"></div></section>
 <section id="about" class="glass" style="position:fixed;inset:84px 16px 16px auto;width:min(620px,calc(100vw - 32px));z-index:13;border-radius:20px;display:none;flex-direction:column;overflow:hidden">
   <header style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line);font:400 26px var(--display)"><span>How this was made</span><button class="tbtn" data-close>Close ✕</button></header>
