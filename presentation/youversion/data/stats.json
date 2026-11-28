@@ -1,0 +1,128 @@
+{
+  "source": "sourceview.sqlite3",
+  "words": 755205,
+  "role_words": {
+    "god": 183432,
+    "lead": 117174,
+    "support": 103891,
+    "narrator_span": 71665,
+    "unspanned": 279043
+  },
+  "voiced_words": 404497,
+  "spans": 6485,
+  "spans_with_audience": 5911,
+  "speakers": 893,
+  "audiences": 989,
+  "speakers_with_words": 776,
+  "speaker_listener_pairs": 2339,
+  "professions": 45,
+  "chronologies": 18,
+  "natures": 5,
+  "books": 66,
+  "sphere_words": {
+    "family": 196267,
+    "economics": 206604,
+    "government": 310935,
+    "religion": 468708,
+    "education": 240618,
+    "communication": 223404,
+    "celebration": 160543
+  },
+  "words_with_any_sphere": 722406,
+  "gender_voiced_words": {
+    "Female": 8494,
+    "Male": 206061,
+    "Other/Unspecified": 189942
+  },
+  "top_voices": [
+    {
+      "name": "God",
+      "role": "god",
+      "words": 141553
+    },
+    {
+      "name": "Jesus",
+      "role": "god",
+      "words": 41866
+    },
+    {
+      "name": "Moses",
+      "role": "lead",
+      "words": 30484
+    },
+    {
+      "name": "David",
+      "role": "lead",
+      "words": 27356
+    },
+    {
+      "name": "An Unnamed Psalmist",
+      "role": "support",
+      "words": 13724
+    },
+    {
+      "name": "Solomon",
+      "role": "lead",
+      "words": 11740
+    },
+    {
+      "name": "Job",
+      "role": "lead",
+      "words": 8141
+    },
+    {
+      "name": "Asaph",
+      "role": "support",
+      "words": 4349
+    },
+    {
+      "name": "Jeremiah",
+      "role": "lead",
+      "words": 4091
+    },
+    {
+      "name": "Paul",
+      "role": "lead",
+      "words": 3580
+    },
+    {
+      "name": "Jacob-Israel",
+      "role": "lead",
+      "words": 3130
+    },
+    {
+      "name": "Simon Peter",
+      "role": "lead",
+      "words": 2740
+    }
+  ],
+  "god_words": 141553,
+  "god_books": 37,
+  "god_by_sphere": {
+    "family": 28616,
+    "economics": 46101,
+    "government": 51406,
+    "religion": 89512,
+    "education": 35081,
+    "communication": 31977,
+    "celebration": 29856
+  },
+  "jesus_words": 41866,
+  "jesus_books": 6,
+  "jesus_by_sphere": {
+    "family": 13139,
+    "economics": 16953,
+    "government": 9066,
+    "religion": 39779,
+    "education": 38228,
+    "communication": 15140,
+    "celebration": 9059
+  },
+  "divine_books": 37,
+  "mat_4_6_speakers": [
+    "Satan"
+  ],
+  "satan_words": 325,
+  "devotions": 416,
+  "devotions_with_video": 415
+}

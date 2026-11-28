@@ -1,0 +1,84 @@
+{
+  "redletters": {
+    "stat": "5.5%",
+    "title": "Red letters compared with every voice",
+    "body": "Jesus speaks 41,866 of the Bible's 755,205 words in the SourceView dataset (5.5%). Red-letter editions colour those words.\n\nSourceView attributes every word. 404,497 words (53.6%) are spoken by God, a main character or a supporting voice, across 893 speakers. The rest is narration.",
+    "source": "SourceView unified database v1.1.0 (sourceview.sqlite3, built 2 July 2026), words and speech-span tables. Text: Holy Bible, New Living Translation."
+  },
+  "ps91": {
+    "stat": "Psalm 91",
+    "title": "The most searched term in 2026",
+    "body": "YouVersion's release of 6 October 2026 names \"Psalm 91\" as the single most searched term in the Bible App this year, alongside anxiety, hope and healing.\n\nIn the SourceView data, Matthew 4:6 and Luke 4:10-11 are speech spans by Satan, addressed to Jesus. Both quote Psalm 91:11-12.",
+    "source": "YouVersion press release (PR Newswire, 6 October 2026); SourceView database.",
+    "links": [{"label": "YouVersion release (mirror)", "href": "https://www.webull.com/news/15701196259132416"}, {"label": "Christianity.com report", "href": "https://www.christianity.com/wiki/current-events/youversion-reports-record-bible-use-as-engagement-rises-worldwide.html"}]
+  },
+  "dataset": {
+    "stat": "755,205",
+    "title": "The dataset under the colours",
+    "body": "755,205 words, each with a permanent integer address in reading order.\n6,485 speech spans; 5,911 of them name an audience.\n893 distinct speakers and 989 distinct audiences, with gender, nature, vocation and era.\n2,339 distinct speaker-to-listener pairs.\n722,406 words (95.7%) carry at least one of seven sphere flags.",
+    "source": "SourceView unified database v1.1.0 (built 2 July 2026): words, bso, bso_actants, spheres tables."
+  },
+  "roles": {
+    "stat": "53.6%",
+    "title": "Who does the talking",
+    "body": "Of 755,205 words: God (God, Jesus, the Spirit) 183,432 (24.3%); main characters 117,174 (15.5%); everyone else 103,891 (13.8%); narration 350,708 (46.4%), which is 71,665 words in narrator spans plus 279,043 words outside any speech span.\n\nTop voices by words: God 141,553 · Jesus 41,866 · Moses 30,484 · David 27,356 · an unnamed psalmist 13,724 · Solomon 11,740 · Job 8,141.\n\nGod (the divine role) speaks in 37 of the 66 books.",
+    "source": "SourceView unified database v1.1.0, words table (role and speaker per word)."
+  },
+  "network": {
+    "stat": "1,233",
+    "title": "Who speaks with whom",
+    "body": "The constellation is drawn from SourceView Together's conversation data: 773 voice records across 365 stories (the app counts 774 voices), with 1,233 pairs of voices that speak to each other. Narration is left out of the pairs.\n\nBusiest pairs by turns: Jesus and the disciples 94; God and Moses 82; Jesus and Simon Peter 68; Jesus and the crowd 63; Jesus and the Jewish leaders 60.",
+    "source": "SourceView Together, assets/data/conversations.json (generated 18 August 2026)."
+  },
+  "research": {
+    "stat": "~40,000 hrs",
+    "title": "How the research was done",
+    "body": "About 40,000 hours of crowdsourced biblical research by 200+ researchers in 50 nations.\n\nSeven six-day research gatherings, one per sphere: Government in South Africa, Economics in London, Religion in Singapore, Celebration in Perth, Family in New Zealand, Education in Kona and Communication in Hollywood. Then a six-week cross-referencing intensive in Kona.\n\nDavid Hamilton read the entire Bible 14+ times during the research.",
+    "source": "SourceView and Spheres research history (Nathaniel Baldock's canonical fact sheet, 2026)."
+  },
+  "spheres": {
+    "stat": "95.7%",
+    "title": "Seven spheres of life",
+    "body": "Words tagged to each sphere: religion 468,708 · government 310,935 · education 240,618 · communication 223,404 · economics 206,604 · family 196,267 · celebration 160,543.\n\nA word can sit in several spheres, so the totals add up to more than the Bible. 722,406 of 755,205 words (95.7%) carry at least one.",
+    "source": "SourceView unified database v1.1.0, per-word sphere flags."
+  },
+  "devotions": {
+    "stat": "416",
+    "title": "Sphere Key Passages",
+    "body": "416 key passages across eight spheres (Foundation plus seven spheres of society), 52 in each, with a teaching video by David Joel Hamilton for each passage.\n\nFamily, day 1: God is our Father (1 John 3:1-2). Day 2: God Described as a Mother (Isaiah 49:15). Day 3: God is a Father to the Fatherless (Psalm 68:5-6a).",
+    "source": "Sphere Key Passages · Nathaniel Baldock & David Joel Hamilton (devotions/*.json)."
+  },
+  "ai": {
+    "stat": "15-60%",
+    "title": "YouVersion on AI and Scripture",
+    "body": "In an interview with Christian Daily International (17 March 2026), Bobby Gruenewald, YouVersion's founder and CEO, said the best AI models misquote Scripture at least 15% of the time and some as often as 60%. YouVersion has chosen not to launch a public chatbot that answers questions about Scripture, and would only adopt AI features if they could be done safely, with accuracy and integrity.",
+    "source": "Christian Daily International, republished by The Christian Post and Christian Today, 17 March 2026.",
+    "links": [{"label": "The Christian Post", "href": "https://www.christianpost.com/news/ais-bible-misquotes-range-from-15-to-60-youversion-ceo.html"}, {"label": "Christian Today", "href": "https://www.christiantoday.com/news/ai-still-too-inaccurate-when-it-comes-to-scripture-says-youversion-founder"}]
+  },
+  "job": {
+    "stat": "3,141",
+    "title": "Right words, wrong speaker",
+    "body": "Matthew 4:6: Satan, to Jesus, quoting Psalm 91:11-12.\nJob 2:9: Job's wife, to Job.\nJob 42:7: God, to Eliphaz, says Job's friends have not spoken accurately about him.\n\nWords spoken by Job's three friends: Eliphaz 1,728 · Bildad 678 · Zophar 735 (3,141 in all).",
+    "source": "SourceView unified database v1.1.0; Holy Bible, New Living Translation."
+  },
+  "platform": {
+    "stat": "Free",
+    "title": "YouVersion Platform rules",
+    "body": "YouVersion Platform is free for non-commercial use, defined by the reader's experience: the app must be free to the end user, with no subscriptions, purchases or upgrades; Scripture and Scripture features may not sit behind a paywall; and there is no advertising, sponsorship or other monetisation.\n\nLicensed Bible versions come through YouVersion's Bible publishing partners, who opt in. Developers accept each version's licence. Sign in with YouVersion uses OAuth with the user's consent.",
+    "source": "youversion.com/platform (FAQ) and developers.youversion.com, read 28 November 2026.",
+    "links": [{"label": "YouVersion Platform", "href": "https://youversion.com/platform"}]
+  },
+  "align": {
+    "stat": "40.4%",
+    "title": "How much carries over by verse",
+    "body": "Of 6,336 spoken spans (God, main characters, everyone else), 640 begin on the first word of a verse and end on the last word of a verse. They hold 163,225 of 404,497 spoken words (40.4%) and can move to another translation by verse number.\n\nThe other spans start or end mid-verse and need word alignment.",
+    "source": "SourceView unified database v1.1.0, computed 28 November 2026."
+  },
+  "yvstats": {
+    "stat": "18.5M",
+    "title": "YouVersion today",
+    "body": "18.5 million people use the Bible App each day in 2026, up more than 13% on 2025. More than 160 million new installs across the Family of Apps so far in 2026, after one billion installs were celebrated in November 2025. 3,800 Bible versions in 2,400 languages. More than 45,000 churches and partners.",
+    "source": "YouVersion press release (PR Newswire, 6 October 2026); Christian Today, 11 October 2025.",
+    "links": [{"label": "YouVersion release (mirror)", "href": "https://www.webull.com/news/15701196259132416"}]
+  }
+}
