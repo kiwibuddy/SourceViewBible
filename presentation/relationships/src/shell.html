@@ -21,7 +21,7 @@
   <div class="rail-body" id="filters"></div>
   <div class="rail-foot"><button id="reset">Reset filters</button><button id="rail-hide">Hide ←</button></div>
 </aside>
-<button id="rail-toggle" class="glass tbtn">Filters</button>
+<button id="rail-toggle" class="glass tbtn" aria-label="Show filters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span>Filters</span><span class="arr">→</span></button>
 
 <div id="focus-chip" class="glass"><i></i><span></span><button aria-label="Clear focus">✕</button></div>
 <div id="intro"><h1>Every voice, every conversation.</h1><p id="intro-sub"></p></div>
@@ -36,7 +36,7 @@
   <div class="hint">Size = words spoken · thread = they spoke<br>Drag to orbit · scroll to zoom · click anything</div>
 </div>
 
-<section id="panel" class="glass" aria-live="polite"><div class="grab" aria-hidden="true"></div><button class="x" aria-label="Close and return to the constellation">✕</button><div id="pbody"></div></section>
+<section id="panel" class="glass" aria-live="polite"><div class="grab" aria-hidden="true"></div><button class="exp" aria-label="Expand the panel to the full window" title="Expand to the full window (E)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path class="i-out" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/><path class="i-in" d="M4 14h6v6M20 10h-6V4M10 14l-7 7M14 10l7-7"/></svg></button><button class="x" aria-label="Close and return to the constellation">✕</button><div id="pbody"></div></section>
 <div id="verse" aria-hidden="true">
   <div class="vback" data-vclose></div>
   <section class="vbox glass" role="dialog" aria-modal="true" aria-labelledby="vref">
@@ -46,6 +46,15 @@
       <div class="vnav"><button class="btn" id="vprev" aria-label="Previous">‹ Prev</button><span id="vpos"></span><button class="btn" id="vnext" aria-label="Next">Next ›</button></div>
       <div class="vcred"><span>NLT text © Tyndale House Foundation, from Tyndale’s NLT API · colours: SourceView</span><a id="vbc" target="_blank" rel="noopener">Bible.com ↗</a></div>
     </footer>
+  </section>
+</div>
+<div id="video" aria-hidden="true">
+  <div class="vback" data-vidclose></div>
+  <section class="vidbox" role="dialog" aria-modal="true" aria-labelledby="vidttl">
+    <header class="vidhead"><div class="vidt"><div class="p-kicker" style="--c:#F2EAE0"><i></i>Sphere teaching · David Joel Hamilton</div><h3 id="vidttl"></h3><small id="vidsub"></small></div>
+      <div class="vidbtns"><button class="btn" id="vidfs">⤢ Full screen</button><button class="vx" aria-label="Close the video">✕</button></div></header>
+    <div class="vidframe" id="vidframe"></div>
+    <footer class="vidfoot"><span>Full screen keeps the ✕ on screen · Esc or Back also closes</span><a id="vidyt" target="_blank" rel="noopener">Open on YouTube ↗</a></footer>
   </section>
 </div>
 <section id="sheet" class="glass"><header><span>Voices in view</span><button class="tbtn" data-close>Close ✕</button></header><div class="scroll" id="sheet-body"></div></section>

@@ -18,6 +18,11 @@ const rnd=i=>{const s=Math.sin(i*127.1+311.7)*43758.5453;return s-Math.floor(s);
 const maxW=Math.max(...V.map(v=>v.w));
 const byWords=[...Array(N).keys()].sort((a,b)=>V[b].w-V[a].w||V[b].heard-V[a].heard);
 const rank=new Float32Array(N);byWords.forEach((i,r)=>rank[i]=r/N);
+/* level of detail: a star's on-screen size grows more slowly than the zoom (exponent .45, not 1), so
+   zooming in opens space between stars instead of magnifying them; quieter voices and weaker threads sit
+   back at a distance and come forward as you approach. The same laws drive picking and labels. */
+const REF=2.75,GROW=.45,szAt=d=>(3.2/REF)*Math.pow(REF/Math.max(.05,d),GROW);
+const needAt=r=>.55+r*2.4,revealAt=(r,d)=>{const nr=REF/Math.max(.05,d),n=needAt(r),t=Math.min(1,Math.max(0,(nr-n*.55)/(n*.45)));return .34+.66*t*t*(3-2*t);};
 
 /* ── voices: one Points draw, soft glowing sprites; listeners draw as rings ── */
 const pos=new Float32Array(N*3),col=new Float32Array(N*3),size=new Float32Array(N),kind=new Float32Array(N),
@@ -30,12 +35,14 @@ const ng=new THREE.BufferGeometry();
 ng.setAttribute('position',new THREE.BufferAttribute(pos,3));ng.setAttribute('aColor',new THREE.BufferAttribute(col,3));
 ng.setAttribute('aSize',new THREE.BufferAttribute(size,1));ng.setAttribute('aKind',new THREE.BufferAttribute(kind,1));
 const aAlpha=new THREE.BufferAttribute(alpha,1),aHi=new THREE.BufferAttribute(hi,1);
-ng.setAttribute('aAlpha',aAlpha);ng.setAttribute('aHi',aHi);ng.setAttribute('aDelay',new THREE.BufferAttribute(delay,1));
-const U={uT:{value:0},uPR:{value:DPR},uScale:{value:1},uE:{value:0},uO:{value:0}};
+ng.setAttribute('aRank',new THREE.BufferAttribute(rank,1));ng.setAttribute('aAlpha',aAlpha);ng.setAttribute('aHi',aHi);ng.setAttribute('aDelay',new THREE.BufferAttribute(delay,1));
+const U={uT:{value:0},uPR:{value:DPR},uScale:{value:1},uE:{value:0},uO:{value:0},uLod:{value:1}};
 const nodeMat=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending,
-  vertexShader:`attribute vec3 aColor;attribute float aSize,aKind,aAlpha,aHi,aDelay;uniform float uT,uPR,uScale;varying vec3 vC;varying float vA,vK,vH;
+  vertexShader:`attribute vec3 aColor;attribute float aSize,aKind,aAlpha,aHi,aDelay,aRank;uniform float uT,uPR,uScale,uLod;varying vec3 vC;varying float vA,vK,vH;
     void main(){float k=clamp((uT-aDelay)/1.2,0.,1.);k=1.-pow(1.-k,3.);vec3 p=position*mix(.04,1.,k);vec4 mv=modelViewMatrix*vec4(p,1.);
-      gl_Position=projectionMatrix*mv;gl_PointSize=max(2.5,aSize*uPR*uScale*(3.2/-mv.z)*(1.+.7*aHi))*k;vC=aColor;vA=aAlpha*k;vK=aKind;vH=aHi;}`,
+      float d=max(.05,-mv.z),nr=${REF.toFixed(2)}/d,need=.55+aRank*2.4,rv=.34+.66*smoothstep(need*.55,need,nr);rv=mix(1.,max(rv,aHi),uLod);
+      gl_Position=projectionMatrix*mv;gl_PointSize=min(150.*uPR,max(2.5,aSize*uPR*uScale*${(3.2/REF).toFixed(4)}*pow(nr,${GROW.toFixed(2)})*(1.+.7*aHi)))*k;
+      vC=aColor;vA=aAlpha*k*rv;vK=aKind;vH=aHi;}`,
   fragmentShader:`varying vec3 vC;varying float vA,vK,vH;
     void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;vec3 c;float a;
       if(vK>.5){float ring=smoothstep(.2,.0,abs(r-.6));float halo=smoothstep(1.,.2,r)*.12;c=vC*(ring+halo)+vec3(1.)*ring*.2*vH;a=(ring*.85+halo)*vA;}
@@ -54,16 +61,19 @@ P.forEach((p,e)=>{ep.set(V[p.a].p,e*6);ep.set(V[p.b].p,e*6+3);
 ec.set(ecRole);
 const eg=new THREE.BufferGeometry();eg.setAttribute('position',new THREE.BufferAttribute(ep,3));
 const aEC=new THREE.BufferAttribute(ec,3),aEA=new THREE.BufferAttribute(ea,1);eg.setAttribute('aColor',aEC);eg.setAttribute('aAlpha',aEA);
+const eWeak=new Float32Array(E*2);for(let e=0;e<E;e++)eWeak[e*2]=eWeak[e*2+1]=1-edgeBase[e];eg.setAttribute('aWeak',new THREE.BufferAttribute(eWeak,1));
 const edgeMat=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending,
-  vertexShader:`attribute vec3 aColor;attribute float aAlpha;uniform float uE;varying vec3 vC;varying float vA;
-    void main(){vC=aColor;vA=aAlpha*uE;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  vertexShader:`attribute vec3 aColor;attribute float aAlpha,aWeak;uniform float uE,uLod;varying vec3 vC;varying float vA;
+    void main(){vec4 mv=modelViewMatrix*vec4(position,1.);float nr=${REF.toFixed(2)}/max(.05,-mv.z),need=.6+aWeak*2.2;
+      float rv=mix(1.,.3+.7*smoothstep(need*.5,need,nr),uLod)*(1.+.35*clamp(nr-1.,0.,1.));
+      vC=aColor;vA=aAlpha*uE*rv;gl_Position=projectionMatrix*mv;}`,
   fragmentShader:`varying vec3 vC;varying float vA;void main(){gl_FragColor=vec4(vC,vA);}`});
 scene.add(new THREE.LineSegments(eg,edgeMat));
 
 /* ── pulses travelling along the busiest visible threads ── */
 const PN=90,pp=new Float32Array(PN*3),pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pp,3));
 const pulseMat=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending,
-  vertexShader:`uniform float uPR,uScale;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=11.*uPR*uScale*(3.2/-mv.z);}`,
+  vertexShader:`uniform float uPR,uScale;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=min(40.*uPR,11.*uPR*uScale*${(3.2/REF).toFixed(4)}*pow(${REF.toFixed(2)}/max(.05,-mv.z),${GROW.toFixed(2)}));}`,
   fragmentShader:`uniform float uO;void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;float a=smoothstep(1.,0.,r);gl_FragColor=vec4(vec3(1.,.96,.88)*a,a*uO);}`});
 scene.add(new THREE.Points(pg,pulseMat));
 let pulseEdges=P.map((p,e)=>e).slice(0,140);
@@ -87,14 +97,22 @@ canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);
 canvas.addEventListener('pointermove',e=>{mouse={x:e.clientX,y:e.clientY};const p=ptrs.get(e.pointerId);if(!p)return;
   const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
   if(downAt&&Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y)>5){dragged=true;canvas.classList.add('dragging');}
-  if(ptrs.size===2){const a=[...ptrs.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinch0){T.r=Math.min(8,Math.max(.35,T.r*pinch0/d));}pinch0=d;}
+  if(ptrs.size===2){const a=[...ptrs.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinch0)zoomAt(pinch0/d,(a[0].x+a[1].x)/2,(a[0].y+a[1].y)/2);pinch0=d;}
   else if(dragged){T.th-=dx*.0055;T.ph=Math.min(2.9,Math.max(.25,T.ph-dy*.0045));}
   lastInteract=performance.now();});
 const up=e=>{ptrs.delete(e.pointerId);canvas.classList.remove('dragging');if(ptrs.size<2)pinch0=0;
   if(downAt&&!dragged&&e.type==='pointerup'){const h=pick(e.clientX,e.clientY);if(R._click)R._click(h);}downAt=null;};
 canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
 canvas.addEventListener('pointerleave',()=>{mouse=null;setHover(null);});
-canvas.addEventListener('wheel',e=>{e.preventDefault();T.r=Math.min(8,Math.max(.35,T.r*Math.exp(e.deltaY*.0011)));lastInteract=performance.now();},{passive:false});
+/* zoom toward whatever is under the pointer, so you dive into that part of the sky rather than its centre */
+const ray=new THREE.Vector3();
+function zoomAt(f,x,y){const r1=Math.min(8,Math.max(.35,T.r*f)),g=1-r1/T.r;
+  if(g>0&&x!=null){ray.set((x/innerWidth)*2-1,-(y/innerHeight)*2+1,.5).unproject(camera).sub(camera.position).normalize();
+    const hit=camera.position.clone().addScaledVector(ray,C.r);T.t.addScaledVector(hit.sub(T.t),g);}
+  else if(g<0&&r1>2.2)T.t.multiplyScalar(Math.max(0,1+g*1.6));
+  T.r=r1;lastInteract=performance.now();}
+canvas.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Math.exp(e.deltaY*.0011),e.clientX,e.clientY);},{passive:false});
+R.zoomAt=zoomAt;R.cam=()=>({r:+C.r.toFixed(3),target:+T.r.toFixed(3),t:[C.t.x,C.t.y,C.t.z].map(x=>+x.toFixed(2))});
 
 /* screen-space picking: nearest visible star, else nearest visible thread */
 const sx=new Float32Array(N),sy=new Float32Array(N),sz=new Float32Array(N),tmp=new THREE.Vector3();
@@ -102,7 +120,7 @@ function project(){const w=innerWidth,h=innerHeight;for(let i=0;i<N;i++){tmp.set
   sx[i]=(tmp.x*.5+.5)*w;sy[i]=(-tmp.y*.5+.5)*h;sz[i]=tmp.z;}}
 function pick(x,y){project();let best=-1,bd=1e9;
   for(let i=0;i<N;i++){if(alpha[i]<.3||sz[i]>1)continue;const dist=camera.position.distanceTo(tmp.set(pos[i*3],pos[i*3+1],pos[i*3+2]));
-    const rad=Math.max(9,size[i]*U.uScale.value*(3.2/dist)*.5+4),d=Math.hypot(sx[i]-x,sy[i]-y);if(d<rad&&d<bd){bd=d;best=i;}}
+    const rad=Math.max(9,Math.min(75,size[i]*U.uScale.value*szAt(dist)*.5)+4),d=Math.hypot(sx[i]-x,sy[i]-y);if(d<rad&&d<bd){bd=d;best=i;}}
   if(best>=0)return{t:'v',i:best};
   let be=-1,ed=6;
   for(let e=0;e<E;e++){if(edgeCur[e]<.08)continue;const a=P[e].a,b=P[e].b;if(sz[a]>1||sz[b]>1)continue;
@@ -118,22 +136,31 @@ function refreshHi(){hiTarget.fill(0);if(R.focus>=0)hiTarget[R.focus]=1;if(hover
 const labels=document.getElementById('labels'),pool=[];
 function labelEl(k){while(pool.length<=k){const d=document.createElement('div');d.className='lab';labels.appendChild(d);pool.push(d);}return pool[k];}
 let labelFn=null;R.labelsFor=fn=>{labelFn=fn;};
-function drawLabels(){const list=labelFn?labelFn(hoverH):byWords.slice(0,16);project();const placed=[];let k=0;
+const camD=new Float32Array(N),cand=[...Array(N).keys()];
+function drawLabels(){const base=labelFn?labelFn(hoverH):byWords.slice(0,16);project();const placed=[];let k=0;
+  const zoom=HOME_R()/C.r,extra=Math.round(Math.min(48,Math.max(0,(zoom-1.15)*16))),seen=new Set(base.map(it=>it.i!==undefined?it.i:it));
+  for(let i=0;i<N;i++)camD[i]=camera.position.distanceTo(tmp.set(pos[i*3],pos[i*3+1],pos[i*3+2]));
+  let list=base;
+  if(extra){const lod=U.uLod.value,sc=i=>size[i]*szAt(camD[i])*(lod>.5?revealAt(rank[i],camD[i]):1);
+    const more=cand.filter(i=>!seen.has(i)&&alpha[i]>.35&&sz[i]<=1&&sx[i]>(innerWidth<900?8:insL+12)&&sy[i]>(insT||60)+8&&sx[i]<innerWidth-(innerWidth<900?8:insR+12)-60&&sy[i]<innerHeight-(insB||0)-12).sort((a,b)=>sc(b)-sc(a)).slice(0,extra*3);
+    list=base.concat(more.map(i=>({i,sm:1})));}
+  const cap=26+extra;
   for(const item of list){const i=item.i!==undefined?item.i:item;if(alpha[i]<.35||sz[i]>1)continue;
     const x=sx[i],y=sy[i];if(x<-50||y<-30||x>innerWidth+50||y>innerHeight+30)continue;
-    const dist=camera.position.distanceTo(tmp.set(pos[i*3],pos[i*3+1],pos[i*3+2])),off=size[i]*U.uScale.value*(3.2/dist)*.45+8;
+    const dist=camD[i],off=Math.min(75,size[i]*U.uScale.value*szAt(dist))*.45+8;
     const name=V[i].n,w=name.length*8.4+16;let lx=x+off;if(lx+w>innerWidth-6)lx=x-off-w+10;if(lx<4)lx=4;const rect=[lx,y-9,lx+w,y+9];
     if(placed.some(r=>!(rect[2]<r[0]||rect[0]>r[2]||rect[3]<r[1]||rect[1]>r[3])))continue;placed.push(rect);
     const el=labelEl(k++);if(el.textContent!==name)el.textContent=name;
-    el.className='lab'+(item.hi?' hi':i===byWords[0]||rank[i]<.012?' big':'');el.style.opacity=String(Math.min(1,alpha[i]*1.2)*Math.min(1,Math.max(0,U.uT.value-2.2)));
-    el.style.transform=`translate(${lx.toFixed(1)}px,${(y-9).toFixed(1)}px)`;if(k>=26)break;}
+    el.className='lab'+(item.hi?' hi':item.sm?' sm':i===byWords[0]||rank[i]<.012?' big':'');el.style.opacity=String(Math.min(1,alpha[i]*1.2)*Math.min(1,Math.max(0,U.uT.value-2.2)));
+    el.style.transform=`translate(${lx.toFixed(1)}px,${(y-9).toFixed(1)}px)`;if(k>=cap)break;}
   for(let j=k;j<pool.length;j++)pool[j].style.opacity='0';}
 
 /* ── public setters ── */
-R.setNodeTargets=a=>nodeTarget.set(a);
+let lodT=1,overridden=false;const lodCheck=()=>{let off=0;for(let i=0;i<N;i++)if(nodeTarget[i]<.5)off++;lodT=R.focus>=0||overridden||off>N*.04?0:1;};
+R.setNodeTargets=a=>{nodeTarget.set(a);lodCheck();};
 R.setEdgeTargets=(a,raw)=>{for(let e=0;e<E;e++)edgeTarget[e]=raw?a[e]:a[e]*edgeBase[e];};
-R.setSizeOverride=a=>{sizeT.set(a||size0);};
-R.setFocus=i=>{R.focus=i;refreshHi();};
+R.setSizeOverride=a=>{sizeT.set(a||size0);overridden=!!a;lodCheck();};
+R.setFocus=i=>{R.focus=i;refreshHi();lodCheck();};
 R.setEdgeColorMode=m=>{ec.set(m==='sphere'?ecSph:ecRole);aEC.needsUpdate=true;};
 R.setPulseEdges=list=>{pulseEdges=list.slice(0,160);};
 R.onHover=fn=>{R._hover=fn;};R.onClick=fn=>{R._click=fn;};
@@ -144,7 +171,7 @@ let t0=performance.now(),last=t0,frame=0,raf=0;
 function tick(now){raf=requestAnimationFrame(tick);const dt=Math.min(.05,(now-last)/1000);last=now;frame++;
   U.uT.value=(now-t0)/1000;U.uE.value=Math.min(1,Math.max(0,(U.uT.value-1.4)/1.6));U.uO.value=Math.min(1,Math.max(0,(U.uT.value-2.8)/.8))*.85;
   if(now-lastInteract>7000&&R.focus<0&&!ptrs.size)T.th+=dt*.035;
-  const k=1-Math.pow(.0015,dt);C.th+=(T.th-C.th)*k;C.ph+=(T.ph-C.ph)*k;C.r+=(T.r-C.r)*k;C.t.lerp(T.t,k);place();
+  const k=1-Math.pow(.0015,dt);U.uLod.value+=(lodT-U.uLod.value)*Math.min(1,dt*3);C.th+=(T.th-C.th)*k;C.ph+=(T.ph-C.ph)*k;C.r+=(T.r-C.r)*k;C.t.lerp(T.t,k);place();
   const offT=innerWidth<900?0:((insL+(innerWidth-insR))/2-innerWidth/2),offYT=insB?((insT+(innerHeight-insB))/2-innerHeight/2):0;
   if(Math.abs(offT-offCur)>.3||Math.abs(offYT-offYCur)>.3){offCur+=(offT-offCur)*k;offYCur+=(offYT-offYCur)*k;camera.setViewOffset(innerWidth,innerHeight,-offCur,-offYCur,innerWidth,innerHeight);}
   const ka=Math.min(1,dt*6);let ch=false;
@@ -155,7 +182,7 @@ function tick(now){raf=requestAnimationFrame(tick);const dt=Math.min(.05,(now-la
   for(let e=0;e<E;e++){let tg=edgeTarget[e];if(e===he)tg=Math.max(tg,.95);else if(hv>=0&&(P[e].a===hv||P[e].b===hv)&&tg>0)tg=Math.min(1,tg*2.2+.2);
     const v=edgeCur[e]+(tg-edgeCur[e])*ka;if(Math.abs(v-edgeCur[e])>1e-4){ce=true;edgeCur[e]=v;ea[e*2]=ea[e*2+1]=v;}}
   if(ce)aEA.needsUpdate=true;
-  for(let q=0;q<PN;q++){const e=pulseEdges[q%Math.max(1,pulseEdges.length)];if(e===undefined){pp[q*3]=pp[q*3+1]=pp[q*3+2]=99;continue;}
+  for(let q=0;q<PN;q++){const e=q<pulseEdges.length*3?pulseEdges[q%pulseEdges.length]:undefined;if(e===undefined){pp[q*3]=pp[q*3+1]=pp[q*3+2]=99;continue;}
     const p=P[e],u=((U.uT.value*.16+rnd(q+5))%1),a=V[p.a].p,b=V[p.b].p,o=edgeCur[e]>.05?1:0;
     for(let c=0;c<3;c++)pp[q*3+c]=o?a[c]+(b[c]-a[c])*u:99;}
   pg.attributes.position.needsUpdate=true;

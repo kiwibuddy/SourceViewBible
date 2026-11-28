@@ -32,6 +32,7 @@ a{color:inherit}
 .lab{position:absolute;left:0;top:0;font:700 12px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:rgba(238,243,239,.86);white-space:nowrap;text-shadow:0 1px 8px rgba(0,0,0,.85);transition:opacity .25s}
 .lab.big{font-size:13.5px;color:#fff}
 .lab.hi{color:#fff;font-size:14px}
+.lab.sm{font-size:10.5px;letter-spacing:.16em;color:rgba(238,243,239,.62)}
 
 /* glass */
 .glass{background:var(--glass);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);border:1px solid var(--line);box-shadow:0 30px 80px -30px rgba(0,0,0,.7)}
@@ -327,6 +328,63 @@ td i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8p
   .vfoot{padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
 }
 
+/* filters button when the filters are hidden on desktop */
+#rail-toggle .arr{display:none}
+@media (min-width:901px){
+  #rail-toggle{top:calc(84px + env(safe-area-inset-top));bottom:auto;gap:8px;color:var(--ink)}
+  #rail-toggle svg{width:16px;height:16px}
+  #rail-toggle .arr{display:inline;color:var(--acc)}
+  #rail.closed~#rail-toggle{display:flex;animation:vfade .35s var(--out)}
+}
+/* panel: expand to the full window and back */
+#panel .exp{position:absolute;left:14px;top:14px;width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.08);border:1px solid var(--line-2);color:var(--ink-2);z-index:4;display:grid;place-items:center;transition:background .2s,color .2s}
+#panel .exp:hover{background:rgba(255,255,255,.18);color:#fff}
+#panel .exp svg{width:17px;height:17px}
+#panel .exp .i-in,#panel .exp.on .i-out{display:none}
+#panel .exp.on .i-in{display:inline}
+#pbody>.p-kicker:first-child{margin-left:48px;min-height:14px;margin-top:-1px}
+#panel{transition:transform .55s var(--out),left .5s var(--out),width .5s var(--out)}
+#panel.wide{left:362px;width:auto}
+#rail.closed~#panel.wide{left:16px}
+#panel.wide #pbody{padding-left:max(28px,calc((100% - 1040px)/2));padding-right:max(28px,calc((100% - 1040px)/2))}
+@media (max-width:900px){#panel .exp{top:12px;left:12px;width:44px;height:44px}#panel.wide{left:0}}
+/* sphere teaching video pop-up */
+#video{position:fixed;inset:0;z-index:45;display:none;align-items:center;justify-content:center;padding:16px}
+#video.open{display:flex}
+#video .vback{position:absolute;inset:0;background:rgba(4,7,6,.74);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);animation:vfade .3s var(--out)}
+.vidbox{position:relative;width:min(66.7vw,calc((100vh - 170px)*16/9));min-width:min(560px,100%);display:flex;flex-direction:column;border-radius:20px;overflow:hidden;background:#0A100E;border:1px solid var(--line-2);box-shadow:0 40px 120px -30px rgba(0,0,0,.9);animation:vrise .45s var(--out)}
+.vidhead{display:flex;align-items:center;gap:16px;padding:14px 14px 14px 20px}
+.vidt{flex:1;min-width:0}
+.vidt h3{margin-top:6px;font:400 24px/1.15 var(--display);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vidt small{font:600 12px var(--sans);color:var(--ink-3)}
+.vidbtns{display:flex;gap:8px;align-items:center;flex:none}
+.vidbtns .btn{height:38px;font-size:12.5px;background:rgba(255,255,255,.06)}
+.vx{width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);color:#fff;font-size:19px;display:grid;place-items:center}
+.vx:hover{background:rgba(255,255,255,.28)}
+.vidframe{position:relative;aspect-ratio:16/9;background:#000}
+.vidframe iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.vidfoot{display:flex;justify-content:space-between;gap:12px;padding:9px 20px;font:600 11.5px var(--sans);color:var(--ink-3)}
+.vidfoot a{color:var(--acc);text-decoration:none;white-space:nowrap}
+/* full screen: the video fills, and the title bar with ✕ floats over the top so it's always reachable */
+.vidbox:fullscreen{width:100%;height:100%;max-width:none;min-width:0;border-radius:0;border:0}
+.vidbox:-webkit-full-screen{width:100%;height:100%;max-width:none;min-width:0;border-radius:0;border:0}
+.vidbox.max{position:fixed;inset:0;z-index:50;width:auto;min-width:0;border-radius:0;border:0}
+.vidbox.isfull .vidframe{flex:1;aspect-ratio:auto}
+.vidbox.isfull .vidhead{position:absolute;top:0;left:0;right:0;z-index:2;padding-top:calc(14px + env(safe-area-inset-top));padding-right:calc(14px + env(safe-area-inset-right));background:linear-gradient(rgba(0,0,0,.78),rgba(0,0,0,0))}
+.vidbox.isfull .vidfoot{display:none}
+.vwho .dvt .wbtn{display:inline-flex;height:32px;margin:10px 0 2px;font-size:12px;text-decoration:none;color:var(--ink)}
+.vwho .dvt{display:block}
+@media (max-width:900px){
+  #video{padding:0}
+  .vidbox{width:100%;min-width:0;border-radius:0;border-left:0;border-right:0}
+  .vidhead{padding:12px 12px 12px 16px}
+  .vidt h3{font-size:19px}
+  .vidbtns .btn{padding:0 10px}
+  .vidfoot span{display:none}
+}
+.vidbox.isfull .vidt .p-kicker,.vidbox.isfull .vidt small{display:none}
+.vidbox.isfull .vidt h3{margin-top:0;text-shadow:0 2px 12px rgba(0,0,0,.8)}
+
 </style>
 </head>
 <body>
@@ -353,7 +411,7 @@ td i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8p
   <div class="rail-body" id="filters"></div>
   <div class="rail-foot"><button id="reset">Reset filters</button><button id="rail-hide">Hide ←</button></div>
 </aside>
-<button id="rail-toggle" class="glass tbtn">Filters</button>
+<button id="rail-toggle" class="glass tbtn" aria-label="Show filters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span>Filters</span><span class="arr">→</span></button>
 
 <div id="focus-chip" class="glass"><i></i><span></span><button aria-label="Clear focus">✕</button></div>
 <div id="intro"><h1>Every voice, every conversation.</h1><p id="intro-sub"></p></div>
@@ -368,7 +426,7 @@ td i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8p
   <div class="hint">Size = words spoken · thread = they spoke<br>Drag to orbit · scroll to zoom · click anything</div>
 </div>
 
-<section id="panel" class="glass" aria-live="polite"><div class="grab" aria-hidden="true"></div><button class="x" aria-label="Close and return to the constellation">✕</button><div id="pbody"></div></section>
+<section id="panel" class="glass" aria-live="polite"><div class="grab" aria-hidden="true"></div><button class="exp" aria-label="Expand the panel to the full window" title="Expand to the full window (E)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path class="i-out" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/><path class="i-in" d="M4 14h6v6M20 10h-6V4M10 14l-7 7M14 10l7-7"/></svg></button><button class="x" aria-label="Close and return to the constellation">✕</button><div id="pbody"></div></section>
 <div id="verse" aria-hidden="true">
   <div class="vback" data-vclose></div>
   <section class="vbox glass" role="dialog" aria-modal="true" aria-labelledby="vref">
@@ -378,6 +436,15 @@ td i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8p
       <div class="vnav"><button class="btn" id="vprev" aria-label="Previous">‹ Prev</button><span id="vpos"></span><button class="btn" id="vnext" aria-label="Next">Next ›</button></div>
       <div class="vcred"><span>NLT text © Tyndale House Foundation, from Tyndale’s NLT API · colours: SourceView</span><a id="vbc" target="_blank" rel="noopener">Bible.com ↗</a></div>
     </footer>
+  </section>
+</div>
+<div id="video" aria-hidden="true">
+  <div class="vback" data-vidclose></div>
+  <section class="vidbox" role="dialog" aria-modal="true" aria-labelledby="vidttl">
+    <header class="vidhead"><div class="vidt"><div class="p-kicker" style="--c:#F2EAE0"><i></i>Sphere teaching · David Joel Hamilton</div><h3 id="vidttl"></h3><small id="vidsub"></small></div>
+      <div class="vidbtns"><button class="btn" id="vidfs">⤢ Full screen</button><button class="vx" aria-label="Close the video">✕</button></div></header>
+    <div class="vidframe" id="vidframe"></div>
+    <footer class="vidfoot"><span>Full screen keeps the ✕ on screen · Esc or Back also closes</span><a id="vidyt" target="_blank" rel="noopener">Open on YouTube ↗</a></footer>
   </section>
 </div>
 <section id="sheet" class="glass"><header><span>Voices in view</span><button class="tbtn" data-close>Close ✕</button></header><div class="scroll" id="sheet-body"></div></section>
@@ -418,6 +485,11 @@ const rnd=i=>{const s=Math.sin(i*127.1+311.7)*43758.5453;return s-Math.floor(s);
 const maxW=Math.max(...V.map(v=>v.w));
 const byWords=[...Array(N).keys()].sort((a,b)=>V[b].w-V[a].w||V[b].heard-V[a].heard);
 const rank=new Float32Array(N);byWords.forEach((i,r)=>rank[i]=r/N);
+/* level of detail: a star's on-screen size grows more slowly than the zoom (exponent .45, not 1), so
+   zooming in opens space between stars instead of magnifying them; quieter voices and weaker threads sit
+   back at a distance and come forward as you approach. The same laws drive picking and labels. */
+const REF=2.75,GROW=.45,szAt=d=>(3.2/REF)*Math.pow(REF/Math.max(.05,d),GROW);
+const needAt=r=>.55+r*2.4,revealAt=(r,d)=>{const nr=REF/Math.max(.05,d),n=needAt(r),t=Math.min(1,Math.max(0,(nr-n*.55)/(n*.45)));return .34+.66*t*t*(3-2*t);};
 
 /* ── voices: one Points draw, soft glowing sprites; listeners draw as rings ── */
 const pos=new Float32Array(N*3),col=new Float32Array(N*3),size=new Float32Array(N),kind=new Float32Array(N),
@@ -430,12 +502,14 @@ const ng=new THREE.BufferGeometry();
 ng.setAttribute('position',new THREE.BufferAttribute(pos,3));ng.setAttribute('aColor',new THREE.BufferAttribute(col,3));
 ng.setAttribute('aSize',new THREE.BufferAttribute(size,1));ng.setAttribute('aKind',new THREE.BufferAttribute(kind,1));
 const aAlpha=new THREE.BufferAttribute(alpha,1),aHi=new THREE.BufferAttribute(hi,1);
-ng.setAttribute('aAlpha',aAlpha);ng.setAttribute('aHi',aHi);ng.setAttribute('aDelay',new THREE.BufferAttribute(delay,1));
-const U={uT:{value:0},uPR:{value:DPR},uScale:{value:1},uE:{value:0},uO:{value:0}};
+ng.setAttribute('aRank',new THREE.BufferAttribute(rank,1));ng.setAttribute('aAlpha',aAlpha);ng.setAttribute('aHi',aHi);ng.setAttribute('aDelay',new THREE.BufferAttribute(delay,1));
+const U={uT:{value:0},uPR:{value:DPR},uScale:{value:1},uE:{value:0},uO:{value:0},uLod:{value:1}};
 const nodeMat=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending,
-  vertexShader:`attribute vec3 aColor;attribute float aSize,aKind,aAlpha,aHi,aDelay;uniform float uT,uPR,uScale;varying vec3 vC;varying float vA,vK,vH;
+  vertexShader:`attribute vec3 aColor;attribute float aSize,aKind,aAlpha,aHi,aDelay,aRank;uniform float uT,uPR,uScale,uLod;varying vec3 vC;varying float vA,vK,vH;
     void main(){float k=clamp((uT-aDelay)/1.2,0.,1.);k=1.-pow(1.-k,3.);vec3 p=position*mix(.04,1.,k);vec4 mv=modelViewMatrix*vec4(p,1.);
-      gl_Position=projectionMatrix*mv;gl_PointSize=max(2.5,aSize*uPR*uScale*(3.2/-mv.z)*(1.+.7*aHi))*k;vC=aColor;vA=aAlpha*k;vK=aKind;vH=aHi;}`,
+      float d=max(.05,-mv.z),nr=${REF.toFixed(2)}/d,need=.55+aRank*2.4,rv=.34+.66*smoothstep(need*.55,need,nr);rv=mix(1.,max(rv,aHi),uLod);
+      gl_Position=projectionMatrix*mv;gl_PointSize=min(150.*uPR,max(2.5,aSize*uPR*uScale*${(3.2/REF).toFixed(4)}*pow(nr,${GROW.toFixed(2)})*(1.+.7*aHi)))*k;
+      vC=aColor;vA=aAlpha*k*rv;vK=aKind;vH=aHi;}`,
   fragmentShader:`varying vec3 vC;varying float vA,vK,vH;
     void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;vec3 c;float a;
       if(vK>.5){float ring=smoothstep(.2,.0,abs(r-.6));float halo=smoothstep(1.,.2,r)*.12;c=vC*(ring+halo)+vec3(1.)*ring*.2*vH;a=(ring*.85+halo)*vA;}
@@ -454,16 +528,19 @@ P.forEach((p,e)=>{ep.set(V[p.a].p,e*6);ep.set(V[p.b].p,e*6+3);
 ec.set(ecRole);
 const eg=new THREE.BufferGeometry();eg.setAttribute('position',new THREE.BufferAttribute(ep,3));
 const aEC=new THREE.BufferAttribute(ec,3),aEA=new THREE.BufferAttribute(ea,1);eg.setAttribute('aColor',aEC);eg.setAttribute('aAlpha',aEA);
+const eWeak=new Float32Array(E*2);for(let e=0;e<E;e++)eWeak[e*2]=eWeak[e*2+1]=1-edgeBase[e];eg.setAttribute('aWeak',new THREE.BufferAttribute(eWeak,1));
 const edgeMat=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending,
-  vertexShader:`attribute vec3 aColor;attribute float aAlpha;uniform float uE;varying vec3 vC;varying float vA;
-    void main(){vC=aColor;vA=aAlpha*uE;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  vertexShader:`attribute vec3 aColor;attribute float aAlpha,aWeak;uniform float uE,uLod;varying vec3 vC;varying float vA;
+    void main(){vec4 mv=modelViewMatrix*vec4(position,1.);float nr=${REF.toFixed(2)}/max(.05,-mv.z),need=.6+aWeak*2.2;
+      float rv=mix(1.,.3+.7*smoothstep(need*.5,need,nr),uLod)*(1.+.35*clamp(nr-1.,0.,1.));
+      vC=aColor;vA=aAlpha*uE*rv;gl_Position=projectionMatrix*mv;}`,
   fragmentShader:`varying vec3 vC;varying float vA;void main(){gl_FragColor=vec4(vC,vA);}`});
 scene.add(new THREE.LineSegments(eg,edgeMat));
 
 /* ── pulses travelling along the busiest visible threads ── */
 const PN=90,pp=new Float32Array(PN*3),pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pp,3));
 const pulseMat=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending,
-  vertexShader:`uniform float uPR,uScale;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=11.*uPR*uScale*(3.2/-mv.z);}`,
+  vertexShader:`uniform float uPR,uScale;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=min(40.*uPR,11.*uPR*uScale*${(3.2/REF).toFixed(4)}*pow(${REF.toFixed(2)}/max(.05,-mv.z),${GROW.toFixed(2)}));}`,
   fragmentShader:`uniform float uO;void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;float a=smoothstep(1.,0.,r);gl_FragColor=vec4(vec3(1.,.96,.88)*a,a*uO);}`});
 scene.add(new THREE.Points(pg,pulseMat));
 let pulseEdges=P.map((p,e)=>e).slice(0,140);
@@ -487,14 +564,22 @@ canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);
 canvas.addEventListener('pointermove',e=>{mouse={x:e.clientX,y:e.clientY};const p=ptrs.get(e.pointerId);if(!p)return;
   const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
   if(downAt&&Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y)>5){dragged=true;canvas.classList.add('dragging');}
-  if(ptrs.size===2){const a=[...ptrs.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinch0){T.r=Math.min(8,Math.max(.35,T.r*pinch0/d));}pinch0=d;}
+  if(ptrs.size===2){const a=[...ptrs.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinch0)zoomAt(pinch0/d,(a[0].x+a[1].x)/2,(a[0].y+a[1].y)/2);pinch0=d;}
   else if(dragged){T.th-=dx*.0055;T.ph=Math.min(2.9,Math.max(.25,T.ph-dy*.0045));}
   lastInteract=performance.now();});
 const up=e=>{ptrs.delete(e.pointerId);canvas.classList.remove('dragging');if(ptrs.size<2)pinch0=0;
   if(downAt&&!dragged&&e.type==='pointerup'){const h=pick(e.clientX,e.clientY);if(R._click)R._click(h);}downAt=null;};
 canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
 canvas.addEventListener('pointerleave',()=>{mouse=null;setHover(null);});
-canvas.addEventListener('wheel',e=>{e.preventDefault();T.r=Math.min(8,Math.max(.35,T.r*Math.exp(e.deltaY*.0011)));lastInteract=performance.now();},{passive:false});
+/* zoom toward whatever is under the pointer, so you dive into that part of the sky rather than its centre */
+const ray=new THREE.Vector3();
+function zoomAt(f,x,y){const r1=Math.min(8,Math.max(.35,T.r*f)),g=1-r1/T.r;
+  if(g>0&&x!=null){ray.set((x/innerWidth)*2-1,-(y/innerHeight)*2+1,.5).unproject(camera).sub(camera.position).normalize();
+    const hit=camera.position.clone().addScaledVector(ray,C.r);T.t.addScaledVector(hit.sub(T.t),g);}
+  else if(g<0&&r1>2.2)T.t.multiplyScalar(Math.max(0,1+g*1.6));
+  T.r=r1;lastInteract=performance.now();}
+canvas.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Math.exp(e.deltaY*.0011),e.clientX,e.clientY);},{passive:false});
+R.zoomAt=zoomAt;R.cam=()=>({r:+C.r.toFixed(3),target:+T.r.toFixed(3),t:[C.t.x,C.t.y,C.t.z].map(x=>+x.toFixed(2))});
 
 /* screen-space picking: nearest visible star, else nearest visible thread */
 const sx=new Float32Array(N),sy=new Float32Array(N),sz=new Float32Array(N),tmp=new THREE.Vector3();
@@ -502,7 +587,7 @@ function project(){const w=innerWidth,h=innerHeight;for(let i=0;i<N;i++){tmp.set
   sx[i]=(tmp.x*.5+.5)*w;sy[i]=(-tmp.y*.5+.5)*h;sz[i]=tmp.z;}}
 function pick(x,y){project();let best=-1,bd=1e9;
   for(let i=0;i<N;i++){if(alpha[i]<.3||sz[i]>1)continue;const dist=camera.position.distanceTo(tmp.set(pos[i*3],pos[i*3+1],pos[i*3+2]));
-    const rad=Math.max(9,size[i]*U.uScale.value*(3.2/dist)*.5+4),d=Math.hypot(sx[i]-x,sy[i]-y);if(d<rad&&d<bd){bd=d;best=i;}}
+    const rad=Math.max(9,Math.min(75,size[i]*U.uScale.value*szAt(dist)*.5)+4),d=Math.hypot(sx[i]-x,sy[i]-y);if(d<rad&&d<bd){bd=d;best=i;}}
   if(best>=0)return{t:'v',i:best};
   let be=-1,ed=6;
   for(let e=0;e<E;e++){if(edgeCur[e]<.08)continue;const a=P[e].a,b=P[e].b;if(sz[a]>1||sz[b]>1)continue;
@@ -518,22 +603,31 @@ function refreshHi(){hiTarget.fill(0);if(R.focus>=0)hiTarget[R.focus]=1;if(hover
 const labels=document.getElementById('labels'),pool=[];
 function labelEl(k){while(pool.length<=k){const d=document.createElement('div');d.className='lab';labels.appendChild(d);pool.push(d);}return pool[k];}
 let labelFn=null;R.labelsFor=fn=>{labelFn=fn;};
-function drawLabels(){const list=labelFn?labelFn(hoverH):byWords.slice(0,16);project();const placed=[];let k=0;
+const camD=new Float32Array(N),cand=[...Array(N).keys()];
+function drawLabels(){const base=labelFn?labelFn(hoverH):byWords.slice(0,16);project();const placed=[];let k=0;
+  const zoom=HOME_R()/C.r,extra=Math.round(Math.min(48,Math.max(0,(zoom-1.15)*16))),seen=new Set(base.map(it=>it.i!==undefined?it.i:it));
+  for(let i=0;i<N;i++)camD[i]=camera.position.distanceTo(tmp.set(pos[i*3],pos[i*3+1],pos[i*3+2]));
+  let list=base;
+  if(extra){const lod=U.uLod.value,sc=i=>size[i]*szAt(camD[i])*(lod>.5?revealAt(rank[i],camD[i]):1);
+    const more=cand.filter(i=>!seen.has(i)&&alpha[i]>.35&&sz[i]<=1&&sx[i]>(innerWidth<900?8:insL+12)&&sy[i]>(insT||60)+8&&sx[i]<innerWidth-(innerWidth<900?8:insR+12)-60&&sy[i]<innerHeight-(insB||0)-12).sort((a,b)=>sc(b)-sc(a)).slice(0,extra*3);
+    list=base.concat(more.map(i=>({i,sm:1})));}
+  const cap=26+extra;
   for(const item of list){const i=item.i!==undefined?item.i:item;if(alpha[i]<.35||sz[i]>1)continue;
     const x=sx[i],y=sy[i];if(x<-50||y<-30||x>innerWidth+50||y>innerHeight+30)continue;
-    const dist=camera.position.distanceTo(tmp.set(pos[i*3],pos[i*3+1],pos[i*3+2])),off=size[i]*U.uScale.value*(3.2/dist)*.45+8;
+    const dist=camD[i],off=Math.min(75,size[i]*U.uScale.value*szAt(dist))*.45+8;
     const name=V[i].n,w=name.length*8.4+16;let lx=x+off;if(lx+w>innerWidth-6)lx=x-off-w+10;if(lx<4)lx=4;const rect=[lx,y-9,lx+w,y+9];
     if(placed.some(r=>!(rect[2]<r[0]||rect[0]>r[2]||rect[3]<r[1]||rect[1]>r[3])))continue;placed.push(rect);
     const el=labelEl(k++);if(el.textContent!==name)el.textContent=name;
-    el.className='lab'+(item.hi?' hi':i===byWords[0]||rank[i]<.012?' big':'');el.style.opacity=String(Math.min(1,alpha[i]*1.2)*Math.min(1,Math.max(0,U.uT.value-2.2)));
-    el.style.transform=`translate(${lx.toFixed(1)}px,${(y-9).toFixed(1)}px)`;if(k>=26)break;}
+    el.className='lab'+(item.hi?' hi':item.sm?' sm':i===byWords[0]||rank[i]<.012?' big':'');el.style.opacity=String(Math.min(1,alpha[i]*1.2)*Math.min(1,Math.max(0,U.uT.value-2.2)));
+    el.style.transform=`translate(${lx.toFixed(1)}px,${(y-9).toFixed(1)}px)`;if(k>=cap)break;}
   for(let j=k;j<pool.length;j++)pool[j].style.opacity='0';}
 
 /* ── public setters ── */
-R.setNodeTargets=a=>nodeTarget.set(a);
+let lodT=1,overridden=false;const lodCheck=()=>{let off=0;for(let i=0;i<N;i++)if(nodeTarget[i]<.5)off++;lodT=R.focus>=0||overridden||off>N*.04?0:1;};
+R.setNodeTargets=a=>{nodeTarget.set(a);lodCheck();};
 R.setEdgeTargets=(a,raw)=>{for(let e=0;e<E;e++)edgeTarget[e]=raw?a[e]:a[e]*edgeBase[e];};
-R.setSizeOverride=a=>{sizeT.set(a||size0);};
-R.setFocus=i=>{R.focus=i;refreshHi();};
+R.setSizeOverride=a=>{sizeT.set(a||size0);overridden=!!a;lodCheck();};
+R.setFocus=i=>{R.focus=i;refreshHi();lodCheck();};
 R.setEdgeColorMode=m=>{ec.set(m==='sphere'?ecSph:ecRole);aEC.needsUpdate=true;};
 R.setPulseEdges=list=>{pulseEdges=list.slice(0,160);};
 R.onHover=fn=>{R._hover=fn;};R.onClick=fn=>{R._click=fn;};
@@ -544,7 +638,7 @@ let t0=performance.now(),last=t0,frame=0,raf=0;
 function tick(now){raf=requestAnimationFrame(tick);const dt=Math.min(.05,(now-last)/1000);last=now;frame++;
   U.uT.value=(now-t0)/1000;U.uE.value=Math.min(1,Math.max(0,(U.uT.value-1.4)/1.6));U.uO.value=Math.min(1,Math.max(0,(U.uT.value-2.8)/.8))*.85;
   if(now-lastInteract>7000&&R.focus<0&&!ptrs.size)T.th+=dt*.035;
-  const k=1-Math.pow(.0015,dt);C.th+=(T.th-C.th)*k;C.ph+=(T.ph-C.ph)*k;C.r+=(T.r-C.r)*k;C.t.lerp(T.t,k);place();
+  const k=1-Math.pow(.0015,dt);U.uLod.value+=(lodT-U.uLod.value)*Math.min(1,dt*3);C.th+=(T.th-C.th)*k;C.ph+=(T.ph-C.ph)*k;C.r+=(T.r-C.r)*k;C.t.lerp(T.t,k);place();
   const offT=innerWidth<900?0:((insL+(innerWidth-insR))/2-innerWidth/2),offYT=insB?((insT+(innerHeight-insB))/2-innerHeight/2):0;
   if(Math.abs(offT-offCur)>.3||Math.abs(offYT-offYCur)>.3){offCur+=(offT-offCur)*k;offYCur+=(offYT-offYCur)*k;camera.setViewOffset(innerWidth,innerHeight,-offCur,-offYCur,innerWidth,innerHeight);}
   const ka=Math.min(1,dt*6);let ch=false;
@@ -555,7 +649,7 @@ function tick(now){raf=requestAnimationFrame(tick);const dt=Math.min(.05,(now-la
   for(let e=0;e<E;e++){let tg=edgeTarget[e];if(e===he)tg=Math.max(tg,.95);else if(hv>=0&&(P[e].a===hv||P[e].b===hv)&&tg>0)tg=Math.min(1,tg*2.2+.2);
     const v=edgeCur[e]+(tg-edgeCur[e])*ka;if(Math.abs(v-edgeCur[e])>1e-4){ce=true;edgeCur[e]=v;ea[e*2]=ea[e*2+1]=v;}}
   if(ce)aEA.needsUpdate=true;
-  for(let q=0;q<PN;q++){const e=pulseEdges[q%Math.max(1,pulseEdges.length)];if(e===undefined){pp[q*3]=pp[q*3+1]=pp[q*3+2]=99;continue;}
+  for(let q=0;q<PN;q++){const e=q<pulseEdges.length*3?pulseEdges[q%pulseEdges.length]:undefined;if(e===undefined){pp[q*3]=pp[q*3+1]=pp[q*3+2]=99;continue;}
     const p=P[e],u=((U.uT.value*.16+rnd(q+5))%1),a=V[p.a].p,b=V[p.b].p,o=edgeCur[e]>.05?1:0;
     for(let c=0;c<3;c++)pp[q*3+c]=o?a[c]+(b[c]-a[c])*u:99;}
   pg.attributes.position.needsUpdate=true;
@@ -805,20 +899,20 @@ const panel=$('#panel'),pb=$('#pbody');
 const mobile=()=>innerWidth<900;
 function insets(){if(!S.setInsets)return;const desk=!mobile(),open=panel.classList.contains('open');
   const top=$('#top').getBoundingClientRect().bottom;
-  S.setInsets(desk&&!$('#rail').classList.contains('closed')?346:0,desk&&open?Math.min(596,innerWidth*.45):0,!desk&&open?Math.max(0,innerHeight-panel.getBoundingClientRect().top):0,top);}
+  S.setInsets(desk&&!$('#rail').classList.contains('closed')?346:0,desk&&open&&!panel.classList.contains('wide')?Math.min(596,innerWidth*.45):0,!desk&&open?Math.max(0,innerHeight-panel.getBoundingClientRect().top):0,top);}
 /* the phone's Back gesture (and the browser's back button) closes the panel instead of leaving the page */
 function openPanel(html,c){pb.innerHTML=html;pb.scrollTop=0;panel.style.setProperty('--c',c||'#46D9A0');
   if(!panel.classList.contains('open')&&!(history.state&&history.state.svp)){try{history.pushState({svp:1},'',location.href);}catch(e){}}
   panel.classList.add('open');$('#intro').classList.add('gone');$('#tip').classList.remove('on');setTimeout(insets,60);setTimeout(insets,520);}
-function closePanel(fromPop){if(!panel.classList.contains('open'))return;panel.classList.remove('open','full');openState=null;
+function closePanel(fromPop){if(!panel.classList.contains('open'))return;panel.classList.remove('open','full');openState=null;syncExp();
   if(!fromPop&&history.state&&history.state.svp){try{history.back();}catch(e){}}else writeHash();insets();}
-addEventListener('popstate',()=>{if(vSkipPop){vSkipPop=false;return;}if(vEl.classList.contains('open')){closeVerse(true);return;}if(panel.classList.contains('open'))closePanel(true);});
+addEventListener('popstate',()=>{if(vidSkipPop){vidSkipPop=false;return;}if(vidEl.classList.contains('open')){closeVideo(true);return;}if(vSkipPop){vSkipPop=false;return;}if(vEl.classList.contains('open')){closeVerse(true);return;}if(panel.classList.contains('open'))closePanel(true);});
 /* grab handle: tap to expand or shrink, swipe down to close */
 (()=>{const g=panel.querySelector('.grab');let y0=null;
   g.addEventListener('pointerdown',e=>{y0=e.clientY;g.setPointerCapture(e.pointerId);});
   g.addEventListener('pointerup',e=>{if(y0===null)return;const dy=e.clientY-y0;y0=null;
     if(dy>60){if(panel.classList.contains('full'))panel.classList.remove('full');else closePanel();}
-    else if(dy<-40)panel.classList.add('full');else panel.classList.toggle('full');setTimeout(insets,480);});})();
+    else if(dy<-40)panel.classList.add('full');else panel.classList.toggle('full');syncExp();setTimeout(insets,480);});})();
 panel.querySelector('.x').onclick=()=>{closePanel();if(mobile()&&st.focus>=0)S.flyTo&&S.flyTo(st.focus,2.2);};
 /* ── verse pop-up: the verse in place, every voice in its colour ──
    Words: Tyndale's NLT API, fetched as a verse opens (anonymous use: up to 50 verses a request and 500
@@ -897,7 +991,7 @@ function colourVerse(text,runs,hl,st8){const toks=[...text.matchAll(TOK)].map(m=
     html+=`<span class="r${v?'':' n'}" style="--c:${v?RC[v.r]:'var(--narr)'}"${v?` title="${esc(v.n)}"`:''}>${seg.replace(/\n/g,'<br>')}</span>`;});
   return html;}
 
-function whoHTML(it){let h='';if(it.dev)h+=`<span class="dvt">${esc(it.dev.t)}</span>`;
+function whoHTML(it){let h='';if(it.dev)h+=`<span class="dvt">${esc(it.dev.t)}${it.dev.yt?`<a class="btn wbtn" href="${esc(it.dev.yt)}" target="_blank" rel="noopener" data-yt="${esc(it.dev.yt)}" data-ytt="${esc(it.dev.t)}" data-yts="${esc(it.dev.r)}">▶ Watch the teaching</a>`:''}</span>`;
   if(it.si>=0){const s=SP[it.si],spk=s[0],v=V[spk],aud=s[1].filter(t=>t!==spk).slice(0,3).map(t=>V[t].n);
     if(v)h+=`<span style="--c:${RC[v.r]}"><i></i><b>${esc(v.n)}</b>${aud.length?`&nbsp;→ ${esc(aud.join(', '))}`:''}</span>`;}
   else if(!it.dev)h+=`<span style="--c:var(--narr)"><i></i><b>Narration</b></span>`;
@@ -934,6 +1028,42 @@ const vStep=d=>{if(!VL)return;const k=VI+d;if(k<0||k>=VL.n)return;VI=k;renderVer
 $('#vprev').onclick=()=>vStep(-1);$('#vnext').onclick=()=>vStep(1);
 vEl.querySelectorAll('[data-vclose]').forEach(b=>b.addEventListener('click',()=>closeVerse()));
 /* a plain click opens the pop-up; Cmd/Ctrl/Shift-click still opens Bible.com in a new tab */
+/* ── sphere teaching videos: a pop-up player at two-thirds of the window. Full screen is ours, on the
+   player's frame (YouTube's own button is off), so the ✕ stays on screen: in full screen ✕ returns to
+   the window, in the window ✕ closes. Back and Esc do the same. ── */
+const vidEl=$('#video'),vidBox=vidEl.querySelector('.vidbox');let vidSkipPop=false,vidRet=null;
+const ytId=u=>{const m=String(u||'').match(/(?:youtu\.be\/|[?&]v=|embed\/)([A-Za-z0-9_-]{11})/);return m?m[1]:null;};
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+const vidIsFull=()=>!!fsEl()||vidBox.classList.contains('max');
+function syncVid(){const on=vidIsFull();vidBox.classList.toggle('isfull',on);$('#vidfs').textContent=on?'⤡ Exit full screen':'⤢ Full screen';
+  vidEl.querySelector('.vx').setAttribute('aria-label',on?'Exit full screen':'Close the video');}
+function vidFull(on){if(on){const r=vidBox.requestFullscreen||vidBox.webkitRequestFullscreen;let p=null;
+    try{p=r?r.call(vidBox):null;}catch(e){p=null;}if(!r)vidBox.classList.add('max');else if(p&&p.catch)p.catch(()=>{vidBox.classList.add('max');syncVid();});}
+  else{vidBox.classList.remove('max');if(fsEl()){const x=document.exitFullscreen||document.webkitExitFullscreen;try{const q=x&&x.call(document);if(q&&q.catch)q.catch(()=>{});}catch(e){}}}
+  syncVid();}
+document.addEventListener('fullscreenchange',syncVid);document.addEventListener('webkitfullscreenchange',syncVid);
+function openVideo(url,title,sub){const id=ytId(url);if(!id){window.open(url,'_blank','noopener');return;}
+  $('#vidttl').textContent=title||'';$('#vidsub').textContent=sub||'';$('#vidyt').href=url;
+  $('#vidframe').innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&modestbranding=1&playsinline=1&fs=0" title="${esc(title||'Video')}" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+  if(!vidEl.classList.contains('open')){vidRet=document.activeElement;vidEl.classList.add('open');vidEl.setAttribute('aria-hidden','false');$('#tip').classList.remove('on');
+    try{history.pushState({svid:1},'',location.href);}catch(e){}}
+  syncVid();setTimeout(()=>{try{vidEl.querySelector('.vx').focus({preventScroll:true});}catch(e){}},40);}
+function closeVideo(fromPop){if(!vidEl.classList.contains('open'))return;if(vidIsFull())vidFull(false);
+  vidEl.classList.remove('open');vidEl.setAttribute('aria-hidden','true');$('#vidframe').innerHTML='';
+  if(!fromPop&&history.state&&history.state.svid){vidSkipPop=true;try{history.back();}catch(e){vidSkipPop=false;}}
+  if(vidRet&&document.contains(vidRet))try{vidRet.focus({preventScroll:true});}catch(e){}}
+$('#vidfs').onclick=()=>vidFull(!vidIsFull());
+vidEl.querySelector('.vx').onclick=()=>{if(vidIsFull())vidFull(false);else closeVideo();};
+vidEl.querySelectorAll('[data-vidclose]').forEach(b=>b.addEventListener('click',()=>closeVideo()));
+/* a plain click plays in the pop-up; Cmd/Ctrl/Shift-click still opens YouTube */
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-yt]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button)return;e.preventDefault();openVideo(a.dataset.yt,a.dataset.ytt,a.dataset.yts);});
+
+/* ── the panel's expand button: full window or side panel on desktop, full or half height on a phone ── */
+const expBtn=panel.querySelector('.exp');
+const panelBig=()=>mobile()?panel.classList.contains('full'):panel.classList.contains('wide');
+function syncExp(){const on=panelBig();expBtn.classList.toggle('on',on);expBtn.setAttribute('aria-label',on?'Shrink the panel':'Expand the panel to the full window');
+  expBtn.title=on?(mobile()?'Back to half height (E)':'Back to the side panel (E)'):(mobile()?'Expand to full height (E)':'Expand to the full window (E)');}
+expBtn.onclick=()=>{panel.classList.toggle(mobile()?'full':'wide',!panelBig());syncExp();setTimeout(insets,60);setTimeout(insets,560);};
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-vl]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button)return;e.preventDefault();openVerse(a.dataset.vl,+a.dataset.vi);});
 let openState=null;
 function statHTML(items){return `<div class="stats">${items.map(([n,l])=>`<div class="st"><b data-count="${n}">0</b><span>${l}</span></div>`).join('')}</div>`;}
@@ -984,7 +1114,7 @@ function openVoice(i,fly=true){const v=V[i],c=RC[v.r];openState={t:'v',i};focus(
     ${v.longest!==v.first?`<div class="sec"><h5>Longest speech</h5>${quote(v.longest,c,'Longest')}</div>`:''}`
     :`<div class="sec"><h5>Spoken to, never speaks</h5><div class="empty">${esc(v.n)} never speaks in the text, but is addressed ${v.heard} times by ${adj[i].length} voices.</div></div>`}
     ${devs.length?`<div class="sec"><h5>Sphere key passages <em>teaching by David Joel Hamilton</em></h5>${devs.map((d,j)=>{const k=SPH.indexOf(d.s),it=devItem(d);
-      return `<div class="dev"><span class="sp" style="background:${k>=0?SPHC[k]:'#B9C4BF'}">${esc(d.s.slice(0,3).toUpperCase())}</span>${it?`<a class="tt" href="${bcUrl(it)}" target="_blank" rel="noopener" data-vl="${dk}" data-vi="${j}">${esc(d.t)}<small>${esc(d.r)} ›</small></a>`:`<span class="tt">${esc(d.t)}<small>${esc(d.r)}</small></span>`}${d.yt?`<a href="${esc(d.yt)}" target="_blank" rel="noopener">Watch ▶</a>`:''}</div>`;}).join('')}</div>`:''}
+      return `<div class="dev"><span class="sp" style="background:${k>=0?SPHC[k]:'#B9C4BF'}">${esc(d.s.slice(0,3).toUpperCase())}</span>${it?`<a class="tt" href="${bcUrl(it)}" target="_blank" rel="noopener" data-vl="${dk}" data-vi="${j}">${esc(d.t)}<small>${esc(d.r)} ›</small></a>`:`<span class="tt">${esc(d.t)}<small>${esc(d.r)}</small></span>`}${d.yt?`<a href="${esc(d.yt)}" target="_blank" rel="noopener" data-yt="${esc(d.yt)}" data-ytt="${esc(d.t)}" data-yts="${esc(SPHN[k]||d.s)} · ${esc(d.r)}">Watch ▶</a>`:''}</div>`;}).join('')}</div>`:''}
     <div class="actions"><button class="btn pri" data-act="focus">Focus in the constellation</button><button class="btn" data-act="link">Copy link</button></div>`;
   openPanel(html,c);animateCounts();writeHash();}
 
@@ -1050,13 +1180,15 @@ function readHash(){const q=new URLSearchParams(location.hash.slice(1));const nu
 
 /* ── keys ── */
 document.addEventListener('keydown',e=>{const typing=/INPUT|TEXTAREA/.test(document.activeElement.tagName);
+  if(vidEl.classList.contains('open')){if(e.key==='Escape'){e.preventDefault();if(vidIsFull())vidFull(false);else closeVideo();}return;}
   if(vEl.classList.contains('open')){if(e.key==='Escape'){e.preventDefault();closeVerse();}else if(e.key==='ArrowLeft')vStep(-1);else if(e.key==='ArrowRight')vStep(1);return;}
   if(e.key==='/'&&!typing){e.preventDefault();$('#search').focus();return;}
   if(e.key==='Escape'){if(panel.classList.contains('open')){closePanel();return;}if($('#about').style.display==='flex'){$('#about').style.display='none';return;}
     if($('#sheet').classList.contains('open')){$('#sheet').classList.remove('open');return;}if(st.focus>=0)focus(-1);return;}
   if(typing)return;
   if(e.key==='f'||e.key==='F'){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{});}
-  if(e.key==='l'||e.key==='L')$('#btn-list').click();});
+  if(e.key==='l'||e.key==='L')$('#btn-list').click();
+  if((e.key==='e'||e.key==='E')&&panel.classList.contains('open'))expBtn.click();});
 $('#btn-full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{});};
 
 /* ── start ── */

@@ -235,20 +235,20 @@ const panel=$('#panel'),pb=$('#pbody');
 const mobile=()=>innerWidth<900;
 function insets(){if(!S.setInsets)return;const desk=!mobile(),open=panel.classList.contains('open');
   const top=$('#top').getBoundingClientRect().bottom;
-  S.setInsets(desk&&!$('#rail').classList.contains('closed')?346:0,desk&&open?Math.min(596,innerWidth*.45):0,!desk&&open?Math.max(0,innerHeight-panel.getBoundingClientRect().top):0,top);}
+  S.setInsets(desk&&!$('#rail').classList.contains('closed')?346:0,desk&&open&&!panel.classList.contains('wide')?Math.min(596,innerWidth*.45):0,!desk&&open?Math.max(0,innerHeight-panel.getBoundingClientRect().top):0,top);}
 /* the phone's Back gesture (and the browser's back button) closes the panel instead of leaving the page */
 function openPanel(html,c){pb.innerHTML=html;pb.scrollTop=0;panel.style.setProperty('--c',c||'#46D9A0');
   if(!panel.classList.contains('open')&&!(history.state&&history.state.svp)){try{history.pushState({svp:1},'',location.href);}catch(e){}}
   panel.classList.add('open');$('#intro').classList.add('gone');$('#tip').classList.remove('on');setTimeout(insets,60);setTimeout(insets,520);}
-function closePanel(fromPop){if(!panel.classList.contains('open'))return;panel.classList.remove('open','full');openState=null;
+function closePanel(fromPop){if(!panel.classList.contains('open'))return;panel.classList.remove('open','full');openState=null;syncExp();
   if(!fromPop&&history.state&&history.state.svp){try{history.back();}catch(e){}}else writeHash();insets();}
-addEventListener('popstate',()=>{if(vSkipPop){vSkipPop=false;return;}if(vEl.classList.contains('open')){closeVerse(true);return;}if(panel.classList.contains('open'))closePanel(true);});
+addEventListener('popstate',()=>{if(vidSkipPop){vidSkipPop=false;return;}if(vidEl.classList.contains('open')){closeVideo(true);return;}if(vSkipPop){vSkipPop=false;return;}if(vEl.classList.contains('open')){closeVerse(true);return;}if(panel.classList.contains('open'))closePanel(true);});
 /* grab handle: tap to expand or shrink, swipe down to close */
 (()=>{const g=panel.querySelector('.grab');let y0=null;
   g.addEventListener('pointerdown',e=>{y0=e.clientY;g.setPointerCapture(e.pointerId);});
   g.addEventListener('pointerup',e=>{if(y0===null)return;const dy=e.clientY-y0;y0=null;
     if(dy>60){if(panel.classList.contains('full'))panel.classList.remove('full');else closePanel();}
-    else if(dy<-40)panel.classList.add('full');else panel.classList.toggle('full');setTimeout(insets,480);});})();
+    else if(dy<-40)panel.classList.add('full');else panel.classList.toggle('full');syncExp();setTimeout(insets,480);});})();
 panel.querySelector('.x').onclick=()=>{closePanel();if(mobile()&&st.focus>=0)S.flyTo&&S.flyTo(st.focus,2.2);};
 /* ── verse pop-up: the verse in place, every voice in its colour ──
    Words: Tyndale's NLT API, fetched as a verse opens (anonymous use: up to 50 verses a request and 500
@@ -327,7 +327,7 @@ function colourVerse(text,runs,hl,st8){const toks=[...text.matchAll(TOK)].map(m=
     html+=`<span class="r${v?'':' n'}" style="--c:${v?RC[v.r]:'var(--narr)'}"${v?` title="${esc(v.n)}"`:''}>${seg.replace(/\n/g,'<br>')}</span>`;});
   return html;}
 
-function whoHTML(it){let h='';if(it.dev)h+=`<span class="dvt">${esc(it.dev.t)}</span>`;
+function whoHTML(it){let h='';if(it.dev)h+=`<span class="dvt">${esc(it.dev.t)}${it.dev.yt?`<a class="btn wbtn" href="${esc(it.dev.yt)}" target="_blank" rel="noopener" data-yt="${esc(it.dev.yt)}" data-ytt="${esc(it.dev.t)}" data-yts="${esc(it.dev.r)}">▶ Watch the teaching</a>`:''}</span>`;
   if(it.si>=0){const s=SP[it.si],spk=s[0],v=V[spk],aud=s[1].filter(t=>t!==spk).slice(0,3).map(t=>V[t].n);
     if(v)h+=`<span style="--c:${RC[v.r]}"><i></i><b>${esc(v.n)}</b>${aud.length?`&nbsp;→ ${esc(aud.join(', '))}`:''}</span>`;}
   else if(!it.dev)h+=`<span style="--c:var(--narr)"><i></i><b>Narration</b></span>`;
@@ -364,6 +364,42 @@ const vStep=d=>{if(!VL)return;const k=VI+d;if(k<0||k>=VL.n)return;VI=k;renderVer
 $('#vprev').onclick=()=>vStep(-1);$('#vnext').onclick=()=>vStep(1);
 vEl.querySelectorAll('[data-vclose]').forEach(b=>b.addEventListener('click',()=>closeVerse()));
 /* a plain click opens the pop-up; Cmd/Ctrl/Shift-click still opens Bible.com in a new tab */
+/* ── sphere teaching videos: a pop-up player at two-thirds of the window. Full screen is ours, on the
+   player's frame (YouTube's own button is off), so the ✕ stays on screen: in full screen ✕ returns to
+   the window, in the window ✕ closes. Back and Esc do the same. ── */
+const vidEl=$('#video'),vidBox=vidEl.querySelector('.vidbox');let vidSkipPop=false,vidRet=null;
+const ytId=u=>{const m=String(u||'').match(/(?:youtu\.be\/|[?&]v=|embed\/)([A-Za-z0-9_-]{11})/);return m?m[1]:null;};
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+const vidIsFull=()=>!!fsEl()||vidBox.classList.contains('max');
+function syncVid(){const on=vidIsFull();vidBox.classList.toggle('isfull',on);$('#vidfs').textContent=on?'⤡ Exit full screen':'⤢ Full screen';
+  vidEl.querySelector('.vx').setAttribute('aria-label',on?'Exit full screen':'Close the video');}
+function vidFull(on){if(on){const r=vidBox.requestFullscreen||vidBox.webkitRequestFullscreen;let p=null;
+    try{p=r?r.call(vidBox):null;}catch(e){p=null;}if(!r)vidBox.classList.add('max');else if(p&&p.catch)p.catch(()=>{vidBox.classList.add('max');syncVid();});}
+  else{vidBox.classList.remove('max');if(fsEl()){const x=document.exitFullscreen||document.webkitExitFullscreen;try{const q=x&&x.call(document);if(q&&q.catch)q.catch(()=>{});}catch(e){}}}
+  syncVid();}
+document.addEventListener('fullscreenchange',syncVid);document.addEventListener('webkitfullscreenchange',syncVid);
+function openVideo(url,title,sub){const id=ytId(url);if(!id){window.open(url,'_blank','noopener');return;}
+  $('#vidttl').textContent=title||'';$('#vidsub').textContent=sub||'';$('#vidyt').href=url;
+  $('#vidframe').innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&modestbranding=1&playsinline=1&fs=0" title="${esc(title||'Video')}" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+  if(!vidEl.classList.contains('open')){vidRet=document.activeElement;vidEl.classList.add('open');vidEl.setAttribute('aria-hidden','false');$('#tip').classList.remove('on');
+    try{history.pushState({svid:1},'',location.href);}catch(e){}}
+  syncVid();setTimeout(()=>{try{vidEl.querySelector('.vx').focus({preventScroll:true});}catch(e){}},40);}
+function closeVideo(fromPop){if(!vidEl.classList.contains('open'))return;if(vidIsFull())vidFull(false);
+  vidEl.classList.remove('open');vidEl.setAttribute('aria-hidden','true');$('#vidframe').innerHTML='';
+  if(!fromPop&&history.state&&history.state.svid){vidSkipPop=true;try{history.back();}catch(e){vidSkipPop=false;}}
+  if(vidRet&&document.contains(vidRet))try{vidRet.focus({preventScroll:true});}catch(e){}}
+$('#vidfs').onclick=()=>vidFull(!vidIsFull());
+vidEl.querySelector('.vx').onclick=()=>{if(vidIsFull())vidFull(false);else closeVideo();};
+vidEl.querySelectorAll('[data-vidclose]').forEach(b=>b.addEventListener('click',()=>closeVideo()));
+/* a plain click plays in the pop-up; Cmd/Ctrl/Shift-click still opens YouTube */
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-yt]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button)return;e.preventDefault();openVideo(a.dataset.yt,a.dataset.ytt,a.dataset.yts);});
+
+/* ── the panel's expand button: full window or side panel on desktop, full or half height on a phone ── */
+const expBtn=panel.querySelector('.exp');
+const panelBig=()=>mobile()?panel.classList.contains('full'):panel.classList.contains('wide');
+function syncExp(){const on=panelBig();expBtn.classList.toggle('on',on);expBtn.setAttribute('aria-label',on?'Shrink the panel':'Expand the panel to the full window');
+  expBtn.title=on?(mobile()?'Back to half height (E)':'Back to the side panel (E)'):(mobile()?'Expand to full height (E)':'Expand to the full window (E)');}
+expBtn.onclick=()=>{panel.classList.toggle(mobile()?'full':'wide',!panelBig());syncExp();setTimeout(insets,60);setTimeout(insets,560);};
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-vl]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button)return;e.preventDefault();openVerse(a.dataset.vl,+a.dataset.vi);});
 let openState=null;
 function statHTML(items){return `<div class="stats">${items.map(([n,l])=>`<div class="st"><b data-count="${n}">0</b><span>${l}</span></div>`).join('')}</div>`;}
@@ -414,7 +450,7 @@ function openVoice(i,fly=true){const v=V[i],c=RC[v.r];openState={t:'v',i};focus(
     ${v.longest!==v.first?`<div class="sec"><h5>Longest speech</h5>${quote(v.longest,c,'Longest')}</div>`:''}`
     :`<div class="sec"><h5>Spoken to, never speaks</h5><div class="empty">${esc(v.n)} never speaks in the text, but is addressed ${v.heard} times by ${adj[i].length} voices.</div></div>`}
     ${devs.length?`<div class="sec"><h5>Sphere key passages <em>teaching by David Joel Hamilton</em></h5>${devs.map((d,j)=>{const k=SPH.indexOf(d.s),it=devItem(d);
-      return `<div class="dev"><span class="sp" style="background:${k>=0?SPHC[k]:'#B9C4BF'}">${esc(d.s.slice(0,3).toUpperCase())}</span>${it?`<a class="tt" href="${bcUrl(it)}" target="_blank" rel="noopener" data-vl="${dk}" data-vi="${j}">${esc(d.t)}<small>${esc(d.r)} ›</small></a>`:`<span class="tt">${esc(d.t)}<small>${esc(d.r)}</small></span>`}${d.yt?`<a href="${esc(d.yt)}" target="_blank" rel="noopener">Watch ▶</a>`:''}</div>`;}).join('')}</div>`:''}
+      return `<div class="dev"><span class="sp" style="background:${k>=0?SPHC[k]:'#B9C4BF'}">${esc(d.s.slice(0,3).toUpperCase())}</span>${it?`<a class="tt" href="${bcUrl(it)}" target="_blank" rel="noopener" data-vl="${dk}" data-vi="${j}">${esc(d.t)}<small>${esc(d.r)} ›</small></a>`:`<span class="tt">${esc(d.t)}<small>${esc(d.r)}</small></span>`}${d.yt?`<a href="${esc(d.yt)}" target="_blank" rel="noopener" data-yt="${esc(d.yt)}" data-ytt="${esc(d.t)}" data-yts="${esc(SPHN[k]||d.s)} · ${esc(d.r)}">Watch ▶</a>`:''}</div>`;}).join('')}</div>`:''}
     <div class="actions"><button class="btn pri" data-act="focus">Focus in the constellation</button><button class="btn" data-act="link">Copy link</button></div>`;
   openPanel(html,c);animateCounts();writeHash();}
 
@@ -480,13 +516,15 @@ function readHash(){const q=new URLSearchParams(location.hash.slice(1));const nu
 
 /* ── keys ── */
 document.addEventListener('keydown',e=>{const typing=/INPUT|TEXTAREA/.test(document.activeElement.tagName);
+  if(vidEl.classList.contains('open')){if(e.key==='Escape'){e.preventDefault();if(vidIsFull())vidFull(false);else closeVideo();}return;}
   if(vEl.classList.contains('open')){if(e.key==='Escape'){e.preventDefault();closeVerse();}else if(e.key==='ArrowLeft')vStep(-1);else if(e.key==='ArrowRight')vStep(1);return;}
   if(e.key==='/'&&!typing){e.preventDefault();$('#search').focus();return;}
   if(e.key==='Escape'){if(panel.classList.contains('open')){closePanel();return;}if($('#about').style.display==='flex'){$('#about').style.display='none';return;}
     if($('#sheet').classList.contains('open')){$('#sheet').classList.remove('open');return;}if(st.focus>=0)focus(-1);return;}
   if(typing)return;
   if(e.key==='f'||e.key==='F'){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{});}
-  if(e.key==='l'||e.key==='L')$('#btn-list').click();});
+  if(e.key==='l'||e.key==='L')$('#btn-list').click();
+  if((e.key==='e'||e.key==='E')&&panel.classList.contains('open'))expBtn.click();});
 $('#btn-full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{});};
 
 /* ── start ── */
