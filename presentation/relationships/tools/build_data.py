@@ -14,6 +14,10 @@ import json
 import pathlib
 import re
 import sqlite3
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import stories as story_mod  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
 GH = pathlib.Path.home() / "Documents/GitHub/SourceViewBible"
@@ -69,6 +73,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--db", type=pathlib.Path, default=GH / "Datasets/en/unified/sourceview.sqlite3")
     ap.add_argument("--meta", type=pathlib.Path, default=GH / "build/metadata")
+    ap.add_argument("--stories", type=pathlib.Path,
+                    default=pathlib.Path.home() / "Documents/GitHub/SVB-Reader/assets/data/SegmentTitles.json")
     a = ap.parse_args()
     con = sqlite3.connect(f"file:{a.db}?mode=ro", uri=True)
     load = lambda n: (lambda d: d if isinstance(d, list) else list(d.values()))(json.loads((a.meta / n).read_text()))
@@ -235,11 +241,22 @@ def main():
         out_pairs.append({"a": x, "b": y, "ab": p["ab"], "ba": p["ba"], "wab": p["wab"], "wba": p["wba"],
                           "spans": p["spans"], "sph": p["sph"], "books": sorted(p["books"]),
                           "cloud": [[t, c] for t, c in pcount[(x, y)].most_common(16)], "ins": ins})
+    # SourceView Together's named stories, for Play mode's story picker
+    out_spans = [s[:7] + [s[8]] for s in S]
+    if a.stories.exists():
+        st = story_mod.load_stories(a.stories, books)
+        span_story, unassigned = story_mod.assign(out_spans, st)
+        print(f"stories: {len(st)}, with speeches: {sum(1 for s in st if s['n'])}, unassigned speeches: {unassigned}")
+        st = story_mod.public(st)
+    else:
+        print(f"warning: {a.stories} not found; writing no stories")
+        st, span_story = [], []
     data = {
         "meta": {"voices": len(V), "speakers": len(speakers), "pairs": len(out_pairs), "speeches": len(S),
                  "words": con.execute("select count(*) from words").fetchone()[0], "source": "SourceView unified database v1.1.0"},
         "books": books, "spheres": SPHERES, "vocations": vocations, "eras": [{"k": e["k"], "label": e["label"]} for e in eras],
-        "voices": out_voices, "pairs": out_pairs, "spans": [s[:7] + [s[8]] for s in S], "devotions": devs,
+        "voices": out_voices, "pairs": out_pairs, "spans": out_spans, "devotions": devs,
+        "stories": st, "spanStory": span_story,
     }
     (HERE / "data").mkdir(exist_ok=True)
     (HERE / "data/rel.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
