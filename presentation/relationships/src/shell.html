@@ -68,7 +68,7 @@
 <div id="cinema" aria-hidden="true">
   <div id="cine-title"><h2></h2><p></p></div>
   <div id="cine-cap" aria-live="polite"><div class="who"></div><div class="ref"></div><div class="ex"></div><div class="cred">NLT © Tyndale House Foundation</div></div>
-  <button id="cine-big" aria-label="Play">▶</button>
+  <div id="cine-start" class="glass"><h3></h3><p></p><button id="cine-big" aria-label="Play (Space)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></button><small>Press Space or Enter to play</small></div>
   <button id="cine-auto" class="glass">Auto camera</button>
   <button id="cine-cog" class="glass" aria-label="Play settings (,)" title="Settings (,)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
   <div id="cine-cogp" class="glass" role="dialog" aria-label="Play settings"></div>
@@ -82,7 +82,7 @@
     </div>
     <div id="cb-track"><canvas id="cb-density"></canvas><div id="cb-ticks"></div><div id="cb-head"></div></div>
   </div>
-  <div id="cine-end" class="glass"><h3></h3><p>in Bible order</p><div class="btns"><button class="btn pri" data-end="again">Play again</button><button class="btn" data-end="choose">Choose another</button><button class="btn" data-end="explore">Explore</button></div></div>
+  <div id="cine-end" class="glass"><h3></h3><p>in Bible order</p><div class="btns"><button class="btn pri" data-end="again">Play again</button><button class="btn" data-end="choose">Choose another</button><button class="btn" data-end="explore">Explore</button><button class="btn" data-end="share">Share</button></div></div>
 </div>
 <section id="sheet" class="glass"><header><span>Voices in view</span><button class="tbtn" data-close>Close ✕</button></header><div class="scroll" id="sheet-body"></div></section>
 <section id="about" class="glass" style="position:fixed;inset:84px 16px 16px auto;width:min(620px,calc(100vw - 32px));z-index:13;border-radius:20px;display:none;flex-direction:column;overflow:hidden">

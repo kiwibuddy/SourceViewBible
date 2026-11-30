@@ -405,8 +405,6 @@ body.cinema #gl{cursor:default}
 #cine-cap .cred{margin-top:8px;font:600 10.5px var(--sans);letter-spacing:.06em;color:var(--ink-3);display:none}
 #cine-cap.ex-on .cred{display:block}
 #cine-cap .who:empty,#cine-cap .ref:empty,#cine-cap .ex:empty{display:none}
-#cine-big{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:14;width:112px;height:112px;border-radius:50%;background:rgba(255,255,255,.12);border:1.5px solid var(--line-2);font-size:44px;color:#fff;display:none;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
-#cine-big.on{display:block}
 #cine-auto{position:fixed;left:50%;top:calc(18px + env(safe-area-inset-top));transform:translateX(-50%);z-index:13;padding:9px 16px;border-radius:999px;font:700 12.5px var(--sans);color:var(--ink);display:none}
 #cine-auto.on{display:block}
 #cine-cog{position:fixed;right:18px;top:calc(18px + env(safe-area-inset-top));z-index:13;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;color:var(--ink-2)}
@@ -481,6 +479,16 @@ body.cinema.idle{cursor:none}
 #cine-cogp .cg-now{margin-top:6px;font:600 11px/1.4 var(--sans);color:var(--ink-3)}
 #cine-cogp .cg-now:empty{display:none}
 
+/* ── Play start card: same style as the end card, with a large round play button ── */
+#cine-start{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:14;padding:28px 34px 22px;border-radius:22px;text-align:center;display:none;width:min(560px,calc(100vw - 32px))}
+#cine-start.on{display:block}
+#cine-start h3{font:400 clamp(28px,4vw,44px)/1.1 var(--display);color:#fff}
+#cine-start p{margin:8px 0 22px;font:600 13px var(--sans);color:var(--ink-3);letter-spacing:.06em}
+#cine-big{width:96px;height:96px;border-radius:50%;background:var(--acc);color:#0C1412;display:grid;place-items:center;margin:0 auto;box-shadow:0 0 0 8px rgba(70,217,160,.14),0 18px 50px -12px rgba(70,217,160,.55);transition:transform .25s var(--spring),box-shadow .25s}
+#cine-big svg{width:42px;height:42px;margin-left:5px}
+#cine-big:hover{transform:scale(1.07);box-shadow:0 0 0 12px rgba(70,217,160,.18),0 18px 50px -10px rgba(70,217,160,.7)}
+#cine-start small{display:block;margin-top:16px;font:600 11.5px var(--sans);color:var(--ink-3)}
+
 </style>
 </head>
 <body>
@@ -554,7 +562,7 @@ body.cinema.idle{cursor:none}
 <div id="cinema" aria-hidden="true">
   <div id="cine-title"><h2></h2><p></p></div>
   <div id="cine-cap" aria-live="polite"><div class="who"></div><div class="ref"></div><div class="ex"></div><div class="cred">NLT © Tyndale House Foundation</div></div>
-  <button id="cine-big" aria-label="Play">▶</button>
+  <div id="cine-start" class="glass"><h3></h3><p></p><button id="cine-big" aria-label="Play (Space)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></button><small>Press Space or Enter to play</small></div>
   <button id="cine-auto" class="glass">Auto camera</button>
   <button id="cine-cog" class="glass" aria-label="Play settings (,)" title="Settings (,)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
   <div id="cine-cogp" class="glass" role="dialog" aria-label="Play settings"></div>
@@ -568,7 +576,7 @@ body.cinema.idle{cursor:none}
     </div>
     <div id="cb-track"><canvas id="cb-density"></canvas><div id="cb-ticks"></div><div id="cb-head"></div></div>
   </div>
-  <div id="cine-end" class="glass"><h3></h3><p>in Bible order</p><div class="btns"><button class="btn pri" data-end="again">Play again</button><button class="btn" data-end="choose">Choose another</button><button class="btn" data-end="explore">Explore</button></div></div>
+  <div id="cine-end" class="glass"><h3></h3><p>in Bible order</p><div class="btns"><button class="btn pri" data-end="again">Play again</button><button class="btn" data-end="choose">Choose another</button><button class="btn" data-end="explore">Explore</button><button class="btn" data-end="share">Share</button></div></div>
 </div>
 <section id="sheet" class="glass"><header><span>Voices in view</span><button class="tbtn" data-close>Close ✕</button></header><div class="scroll" id="sheet-body"></div></section>
 <section id="about" class="glass" style="position:fixed;inset:84px 16px 16px auto;width:min(620px,calc(100vw - 32px));z-index:13;border-radius:20px;display:none;flex-direction:column;overflow:hidden">
@@ -970,7 +978,7 @@ function search(){const q=norm($('#search').value);const box=$('#results');if(!q
     :`<button class="res${k===sel?' sel':''}" data-k="${k}"><span class="kind">${h.t==='voc'?'Vocation':'Book'}</span><span class="nm">${esc(h.n)}</span><span class="meta">filter</span></button>`).join(''):'<div class="res"><span class="meta">No voice matches. Try a shorter name.</span></div>';
   box.classList.add('open');}
 function choose(h){if(!h)return;$('#results').classList.remove('open');$('#search').value='';$('#search').blur();
-  if(h.t==='play'){if(!REL_PLAY.start(h.scope))REL_PLAY.openPicker();return;}
+  if(h.t==='play'){if(!REL_PLAY.start(h.scope,{paused:true}))REL_PLAY.openPicker();return;}
   if(h.t==='w'){enterWord([h.f],true,h.f);}else if(h.t==='v'){openVoice(h.i);}else if(h.t==='voc'){st.voc=new Set([h.i]);renderFilters();apply();$('#rail').classList.remove('closed');}
   else{st.books=new Set([h.i]);st.test='all';renderFilters();apply();$('#rail').classList.remove('closed');}}
 $('#search').addEventListener('input',search);
@@ -1339,6 +1347,10 @@ $('#about-body').innerHTML=`<h3>What you're looking at</h3><p>Every voice in the
 $('#btn-about').onclick=()=>{const a=$('#about');a.style.display=a.style.display==='flex'?'none':'flex';};
 
 /* ── links: #v=<id> or #p=<idA>.<idB>, plus filters ── */
+/* the current filters as link parameters (Play's Share adds them so the shared run plays the same) */
+function filterQuery(){const q=new URLSearchParams(),f0=fresh(),ser=(k,s)=>{const a=[...s].sort().join(',');if(a!==[...f0[k]].sort().join(','))q.set(k,a||'none');};
+  ['roles','g','nat','sph','books','voc'].forEach(k=>ser(k,st[k]));if(st.test!=='all')q.set('test',st.test);if(st.era[0]||st.era[1]!==EV.length-1)q.set('era',st.era.join('-'));if(st.min)q.set('min',st.min);
+  return q.toString();}
 function writeHash(){const q=new URLSearchParams();if(openState&&openState.t==='v')q.set('v',V[openState.i].id);else if(openState&&openState.t==='e')q.set('p',V[P[openState.i].a].id+'.'+V[P[openState.i].b].id);
   else if(st.focus>=0)q.set('f',V[st.focus].id);
   const f0=fresh();const ser=(k,s)=>{const a=[...s].sort().join(',');if(a!==[...f0[k]].sort().join(','))q.set(k,a||'none');};
@@ -1366,7 +1378,7 @@ $('#btn-full').onclick=()=>{if(document.fullscreenElement)document.exitFullscree
 function showCast(mask){const nt=new Float32Array(V.length),et=new Float32Array(P.length),pulse=[];
   V.forEach((v,i)=>{nt[i]=mask[i]?1:.03;});P.forEach((p,e)=>{if(mask[p.a]&&mask[p.b]){et[e]=1;pulse.push(e);}});
   if(S.setNodeTargets){S.setFocus(-1);S.setNodeTargets(nt);S.setEdgeTargets(et);S.setPulseEdges(pulse.sort((a,b)=>pw(b)-pw(a)));}}
-window.REL_UI={get st(){return st;},okV,okE,apply,closePanel,showCast,writeHash,readHash,bookScope};
+window.REL_UI={filterQuery,get st(){return st;},okV,okE,apply,closePanel,showCast,writeHash,readHash,bookScope};
 
 /* ── start ── */
 $('#intro-sub').textContent=`${fmt(M.speakers)} speakers · ${fmt(M.pairs)} relationships · ${fmt(M.speeches)} speeches`;
@@ -1480,12 +1492,18 @@ function parseScope(D,str){if(str==='all'||str==='ot'||str==='nt')return {t:str}
 function parsePlayHash(D,hashStr){const q=new URLSearchParams(String(hashStr||'').replace(/^#/,''));if(!q.has('play'))return null;
   const scope=parseScope(D,q.get('play'));if(!scope)return null;
   const num=(k,d)=>{const x=parseFloat(q.get(k));return Number.isFinite(x)?x:d;};
-  return {scope,s:snapSpeed(num('s',1)),g:num('g',0)?1:0,cap:Math.max(0,Math.min(3,Math.round(num('cap',3)))),at:Math.max(0,Math.floor(num('at',0)))};}
+  const set={};for(const [k,key] of Object.entries(SET_KEYS)){const v=q.get(key);if(v&&SET_VALUES[k].includes(v))set[k]=v;}
+  return {scope,s:snapSpeed(num('s',1)),g:(q.get('ga')==='1'||q.get('g')==='1')?1:0,cap:Math.max(0,Math.min(3,Math.round(num('cap',3)))),at:Math.max(0,Math.floor(num('at',0))),set};}
 function playHash(D,scope,opts){const o=opts||{};let p;
   switch(scope.t){case 'book':p='book:'+D.books[scope.b].u;break;case 'story':p='story:'+D.stories[scope.s].id;break;
     case 'voice':p='voice:'+D.voices[scope.v].id;break;case 'pair':p='pair:'+D.voices[scope.v].id+'.'+D.voices[scope.w].id;break;default:p=scope.t;}
-  let h='play='+p;if(o.s&&o.s!==1)h+='&s='+o.s;if(o.g)h+='&g=1';if(o.cap!==undefined&&o.cap!==3)h+='&cap='+o.cap;if(o.at)h+='&at='+o.at;
+  let h='play='+p;if(o.s&&o.s!==1)h+='&s='+o.s;if(o.g)h+='&ga=1';if(o.cap!==undefined&&o.cap!==3)h+='&cap='+o.cap;if(o.at)h+='&at='+o.at;
+  if(o.set)for(const [k,key] of Object.entries(SET_KEYS))if(o.set[k]&&SET_VALUES[k].includes(o.set[k]))h+='&'+key+'='+o.set[k];
   return h;}
+/* the look-and-feel settings a shared link carries (key in the link → allowed values) */
+const SET_KEYS={style:'st',colour:'col',music:'mu',names:'nh',labels:'lb',glow:'ag'};
+const SET_VALUES={style:['messages','neural','lightning'],colour:['voices','spheres','heat'],music:['auto','off','covenant','five-armies','heroic-age','majestic-hills','clash-defiant','long-road-ahead','ancient-rite','lost-time','eternal-hope','meditation-impromptu-02'],
+  names:['short','medium','long'],labels:['off','speaking','cast'],glow:['short','medium','permanent']};
 
 /* ── heat and memory: a strike sets heat to 1; heat decays (time constant tau, screen seconds) toward a
    memory floor that grows with how often a star or thread has fired. maxCount is taken over the whole
@@ -1928,7 +1946,9 @@ function start(scope,opts={}){
   $('#cine-title h2').textContent=C.scopeTitle(D,scope);
   $('#cine-title p').textContent=`${fmt(n)} conversation${n>1?'s':''} · ${fmt(S.cast.length)} voices · in Bible order`;
   $('#cine-end').classList.remove('on');$('#cine-auto').classList.remove('on');
-  $('#cine-big').classList.toggle('on',S.paused&&!opts.restart);S.titleOn=null;
+  /* the start card: the scope's title and size, with a big play button (picker, search, panels and links all open here) */
+  const card=S.paused&&!opts.restart;$('#cine-start').classList.toggle('on',card);S.titleOn=null;S.noTitle=card;
+  if(card){$('#cine-start h3').textContent=C.scopeTitle(D,scope);$('#cine-start p').textContent=`${fmt(n)} conversation${n>1?'s':''} · ${fmt(S.cast.length)} voices · in Bible order`;}
   drawDensity();syncBar();showControls();
   if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>h.start&&h.start(S,opts));
   return true;}
@@ -1940,7 +1960,7 @@ function teardown(restore){if(!S)return;
 function exit(opts={}){if(!S)return;const fired=S.mem.fired.slice(),wasFs=S.fs;
   teardown(true);
   body.classList.remove('cinema','idle');$('#cinema').setAttribute('aria-hidden','true');
-  ['#cine-end','#cine-big','#cine-auto','#cine-title'].forEach(s=>$(s).classList.remove('on'));$('#cine-cogp').classList.remove('open');
+  ['#cine-end','#cine-start','#cine-auto','#cine-title'].forEach(s=>$(s).classList.remove('on'));$('#cine-cogp').classList.remove('open');
   UI.apply(false);dispatchEvent(new Event('resize'));   /* hands the camera insets back to the explorer */
   if(opts.explore)UI.showCast(fired);else if(R.home)R.home();
   if(wasFs&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});
@@ -1973,7 +1993,7 @@ function fireAt(k,t){const si=S.idx[k],h=S.mem.fire(k),c=colourOf(si),rate=S.fac
 function frame(dt,t){if(!S)return;S.t=t;FX.update(t);
   if(S.t0<0)S.t0=t;
   if(S.phase==='intro'){if(S.paused)S.t0=t-1;const a=t-S.t0;  /* a paused opening (from a link) holds on the title card */if(a>=2.5&&!S.paused)S.phase='play';}
-  {const a=t-S.t0,on=S.phase==='intro'&&a>.4&&a<2.1;if(on!==S.titleOn){S.titleOn=on;$('#cine-title').classList.toggle('on',on);}}
+  {const a=t-S.t0,on=S.phase==='intro'&&!S.noTitle&&a>.4&&a<2.1;if(on!==S.titleOn){S.titleOn=on;$('#cine-title').classList.toggle('on',on);}}
   if(S.phase==='play'&&!S.paused&&!S.scrubbing){S.tBase+=dt*S.factor*C.SPEEDS[S.speed];
     while(S.k<S.n&&S.starts[S.k]<=S.tBase)fireAt(S.k++,t);
     if(S.k>=S.n&&S.tBase>=S.starts[S.n])end();}
@@ -1985,17 +2005,22 @@ function frame(dt,t){if(!S)return;S.t=t;FX.update(t);
 /* ── the camera: it plans ahead from the speeches it knows are coming (DR.plan) and moves on critically
    damped springs, so it eases into every move, leans toward a far jump before it happens (easing out and
    tilting up to see across), then settles back in. No snaps, no per-speech pumping. ── */
-function camInit(){const c=R.camState();S.cs={t:c.t.map(x=>({x,v:0})),r:{x:c.r,v:0},th:{x:c.th,v:0},ph:{x:c.ph,v:0}};S.thT=c.th;S.phT=1.28;S.pairKey='';}
+function camInit(){const c=R.camState();S.cs={t:c.t.map(x=>({x,v:0})),r:{x:c.r,v:0},th:{x:c.th,v:0},ph:{x:c.ph,v:0}};S.thT=c.th;S.thA=c.th;S.phT=1.28;S.pairKey='';}
 function drive(dt,t){if(!S.cs)camInit();const cs=S.cs,spb=1/(S.factor*C.SPEEDS[S.speed]);let tgt;
-  S.thT+=.045*dt;   /* a slow, steady orbit keeps the depth alive */
+  S.thT+=.045*dt;S.thA=(S.thA??S.thT)+.045*dt;   /* a slow, steady orbit keeps the depth alive; thA is where that orbit alone would be */
   if(S.phase==='intro'||S.phase==='end'||S.gathered){
     const pts=S.phase==='end'?V.map((v,i)=>i).filter(i=>S.mem.fired[i]).map(pointOf):[...S.cast].map(pointOf);
     tgt=frameFor(pts.length?pts:[...S.cast].map(pointOf));S.phT=1.25;}
   else{const p=DR.plan(D,S.idx,S.starts,S.tBase,spb,R.pos,safeView(),cs.th.x,cs.ph.x,{lead:1.8,trail:1.2,minDist:.5,maxDist:R.HOME_R()*1.3,crowd:14,quantile:.85});   /* fast runs follow the story under way */
-    tgt={t:p.center,r:p.dist};
+    /* everyone whose name is showing stays in frame too, so no name or thread is left off screen */
+    const named=SET.labels==='off'?[]:labelList().filter(x=>x.op>.3).map(x=>pointOf(x.i));
+    const needNames=named.length?Math.min(R.HOME_R()*1.3,DR.fitDistance(named,p.center,cs.th.x,cs.ph.x,safeView())):0;
+    tgt={t:p.center,r:Math.max(p.dist,needNames)};
     /* turn part of the way toward seeing the exchange, or the coming jump, side-on; only when that changes */
     const key=p.k+'|'+(p.jump>.25?1:0);
-    if(p.pair&&key!==S.pairKey){S.pairKey=key;const b=DR.broadsideTheta(p.pair[0],p.pair[1],S.thT);S.thT+=(b-S.thT)*.5;}
+    /* at most one new side-on turn every 2.5 s, and never more than half a turn either side of the slow orbit, so it can't spin round and round */
+    if(p.pair&&key!==S.pairKey&&t-(S.turnT||-9)>2.5){S.pairKey=key;S.turnT=t;const b=DR.broadsideTheta(p.pair[0],p.pair[1],S.thT);S.thT+=(b-S.thT)*.5;}
+    S.thT=Math.max(S.thA-Math.PI/2,Math.min(S.thA+Math.PI/2,S.thT));
     S.phT=1.28+.1*Math.sin(t*.09)-.28*Math.min(1,p.jump/.8);}   /* tilt up to see across a big jump */
   for(let a=0;a<3;a++)DR.spring(cs.t[a],tgt.t[a],1.6,dt);
   DR.spring(cs.r,tgt.r,1.4,dt);DR.spring(cs.th,S.thT,.8,dt);DR.spring(cs.ph,S.phT,1,dt);
@@ -2005,7 +2030,7 @@ function end(){S.phase='end';
   $('#cine-end').classList.add('on');showControls();}
 
 /* ── transport ── */
-function setPaused(p){if(!S)return;S.paused=p;$('#cine-big').classList.remove('on');
+function setPaused(p){if(!S)return;S.paused=p;$('#cine-start').classList.remove('on');
   if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>h.pause&&h.pause(S,p));
   if(!p){if(S.phase==='end'){replay();return;}if(S.cam==='free'&&SET.camera==='auto'){S.cam='auto';camInit();$('#cine-auto').classList.remove('on');}enterFull();}
   showControls();}
@@ -2040,7 +2065,16 @@ $('#cb-speed').onclick=()=>{if(S){S.speed=(S.speed+1)%C.SPEEDS.length;showContro
 $('#cb-exit').onclick=()=>exit();
 $('#cine-big').onclick=()=>setPaused(false);
 $('#cine-auto').onclick=()=>{if(!S)return;S.cam='auto';camInit();$('#cine-auto').classList.remove('on');};
+/* Share: a link to this run with every setting and the current filters; it opens on the start card */
+function shareLink(){const set={style:SET.style,colour:SET.colour,music:SET.music,names:SET.names,labels:SET.labels,glow:SET.glow},
+  fq=UI.filterQuery?UI.filterQuery():'';
+  return location.origin+location.pathname+'#'+C.playHash(D,S.scope,{s:C.SPEEDS[S.speed],g:S.gathered?1:0,cap:SET.cap,set})+(fq?'&'+fq:'');}
+async function share(btn){const url=shareLink(),title=`${C.scopeTitle(D,S.scope)} · SourceView Relationships`;
+  try{if(navigator.share&&matchMedia('(pointer:coarse)').matches){await navigator.share({title,url});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+  try{await navigator.clipboard.writeText(url);btn.textContent='Link copied ✓';}catch(e){prompt('Copy this link',url);}
+  setTimeout(()=>{btn.textContent='Share';},2200);}
 $('#cine-end').addEventListener('click',e=>{const b=e.target.closest('[data-end]');if(!b||!S)return;const a=b.dataset.end;
+  if(a==='share'){share(b);return;}
   if(a==='again')replay();else if(a==='explore')exit({explore:true});else{exit();if(window.REL_PLAY.openPicker)window.REL_PLAY.openPicker();}});
 
 /* the presenter takes the camera by dragging, pinching or scrolling */
@@ -2057,6 +2091,7 @@ document.addEventListener('keydown',e=>{if(!S)return;showControls();
   if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&e.key!=='Escape')return;
   const k=e.key;let used=true;
   if(k===' '||k==='Spacebar')setPaused(!S.paused&&S.phase!=='end');
+  else if(k==='Enter'&&$('#cine-start').classList.contains('on'))setPaused(false);
   else if(k==='ArrowLeft'||k==='PageUp')step(-1);
   else if(k==='ArrowRight'||k==='PageDown')step(1);
   else if(k==='ArrowUp')speed(1);else if(k==='ArrowDown')speed(-1);
@@ -2100,7 +2135,7 @@ function openPicker(){if(S)return;renderPicker();pp.classList.add('open');setTim
 function closePicker(){pp.classList.remove('open');}
 pp.addEventListener('click',e=>{if(e.target.closest('[data-ppclose]')){closePicker();return;}
   const tab=e.target.closest('[data-tab]');if(tab){ppTab=tab.dataset.tab;renderPicker();return;}
-  const b=e.target.closest('[data-ps]');if(b&&!b.disabled){closePicker();start(JSON.parse(b.dataset.ps));}});
+  const b=e.target.closest('[data-ps]');if(b&&!b.disabled){closePicker();start(JSON.parse(b.dataset.ps),{paused:true});}});
 $('#pp-q').addEventListener('input',renderPicker);
 $('#pp-q').addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closePicker();}
   if(e.key==='Enter'){const b=pp.querySelector('[data-ps]:not([disabled]).pp-row');if(b)b.click();}});
@@ -2109,7 +2144,7 @@ document.addEventListener('keydown',e=>{if(S)return;
   if((e.key==='p'||e.key==='P')&&!e.metaKey&&!e.ctrlKey&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&!document.querySelector('#verse.open,#video.open')){e.preventDefault();openPicker();}},true);
 $('#btn-play').onclick=openPicker;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-play]');if(!b)return;const [t,v]=b.dataset.play.split(':');
-  const scope=t==='voice'?{t,v:+v}:{t,v:+v.split('.')[0],w:+v.split('.')[1]};if(!start(scope))openPicker();});
+  const scope=t==='voice'?{t,v:+v}:{t,v:+v.split('.')[0],w:+v.split('.')[1]};if(!start(scope,{paused:true}))openPicker();});
 function hits(q){q=norm(q||'');if(q.length<2)return [];const out=[];
   const add=(scope,name)=>{const c=countFor(scope);if(c)out.push({t:'play',scope,n:'▶ Play '+name,c});};
   const score=n=>{const k=norm(n);return k.startsWith(q)?2:(' '+k).includes(' '+q)?1:0;};
@@ -2120,13 +2155,13 @@ function hits(q){q=norm(q||'');if(q.length<2)return [];const out=[];
   return out;}
 
 /* links: #play=… opens the scope's first frame paused with a big ▶ (browsers need a click for full screen) */
-function writePlayHash(){if(!S)return;try{history.replaceState(history.state,'','#'+C.playHash(D,S.scope,{s:C.SPEEDS[S.speed],g:S.gathered?1:0,cap:SET.cap}));}catch(e){}}
+function writePlayHash(){if(!S)return;try{history.replaceState(history.state,'','#'+shareLink().split('#')[1]);}catch(e){}}   /* the address bar always holds the full shareable link */
 (window.PLAY_HOOKS=window.PLAY_HOOKS||[]).push({start:()=>writePlayHash(),
   exit:()=>{try{history.replaceState(history.state,'',lastPrevHash||location.pathname+location.search);}catch(e){}if(UI.writeHash)UI.writeHash();},
   stop:s=>{lastPrevHash=s.prevHash;}});
 let lastPrevHash='';
 const fromHash=C.parsePlayHash(D,location.hash);
-if(fromHash){const o=fromHash;try{history.replaceState(history.state,'',location.pathname+location.search);}catch(e){}
+if(fromHash){const o=fromHash;Object.assign(SET,o.set||{});try{history.replaceState(history.state,'',location.pathname+location.search);}catch(e){}
   setTimeout(()=>{if(start(o.scope,{speed:o.s,cap:o.cap,at:o.at,paused:true,gather:!!o.g}))return;openPicker();},400);}
 
 /* ── the cog: every setting applies live ── */

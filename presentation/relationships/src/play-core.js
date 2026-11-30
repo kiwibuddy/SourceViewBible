@@ -97,12 +97,18 @@ function parseScope(D,str){if(str==='all'||str==='ot'||str==='nt')return {t:str}
 function parsePlayHash(D,hashStr){const q=new URLSearchParams(String(hashStr||'').replace(/^#/,''));if(!q.has('play'))return null;
   const scope=parseScope(D,q.get('play'));if(!scope)return null;
   const num=(k,d)=>{const x=parseFloat(q.get(k));return Number.isFinite(x)?x:d;};
-  return {scope,s:snapSpeed(num('s',1)),g:num('g',0)?1:0,cap:Math.max(0,Math.min(3,Math.round(num('cap',3)))),at:Math.max(0,Math.floor(num('at',0)))};}
+  const set={};for(const [k,key] of Object.entries(SET_KEYS)){const v=q.get(key);if(v&&SET_VALUES[k].includes(v))set[k]=v;}
+  return {scope,s:snapSpeed(num('s',1)),g:(q.get('ga')==='1'||q.get('g')==='1')?1:0,cap:Math.max(0,Math.min(3,Math.round(num('cap',3)))),at:Math.max(0,Math.floor(num('at',0))),set};}
 function playHash(D,scope,opts){const o=opts||{};let p;
   switch(scope.t){case 'book':p='book:'+D.books[scope.b].u;break;case 'story':p='story:'+D.stories[scope.s].id;break;
     case 'voice':p='voice:'+D.voices[scope.v].id;break;case 'pair':p='pair:'+D.voices[scope.v].id+'.'+D.voices[scope.w].id;break;default:p=scope.t;}
-  let h='play='+p;if(o.s&&o.s!==1)h+='&s='+o.s;if(o.g)h+='&g=1';if(o.cap!==undefined&&o.cap!==3)h+='&cap='+o.cap;if(o.at)h+='&at='+o.at;
+  let h='play='+p;if(o.s&&o.s!==1)h+='&s='+o.s;if(o.g)h+='&ga=1';if(o.cap!==undefined&&o.cap!==3)h+='&cap='+o.cap;if(o.at)h+='&at='+o.at;
+  if(o.set)for(const [k,key] of Object.entries(SET_KEYS))if(o.set[k]&&SET_VALUES[k].includes(o.set[k]))h+='&'+key+'='+o.set[k];
   return h;}
+/* the look-and-feel settings a shared link carries (key in the link → allowed values) */
+const SET_KEYS={style:'st',colour:'col',music:'mu',names:'nh',labels:'lb',glow:'ag'};
+const SET_VALUES={style:['messages','neural','lightning'],colour:['voices','spheres','heat'],music:['auto','off','covenant','five-armies','heroic-age','majestic-hills','clash-defiant','long-road-ahead','ancient-rite','lost-time','eternal-hope','meditation-impromptu-02'],
+  names:['short','medium','long'],labels:['off','speaking','cast'],glow:['short','medium','permanent']};
 
 /* ── heat and memory: a strike sets heat to 1; heat decays (time constant tau, screen seconds) toward a
    memory floor that grows with how often a star or thread has fired. maxCount is taken over the whole

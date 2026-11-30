@@ -142,7 +142,7 @@ function search(){const q=norm($('#search').value);const box=$('#results');if(!q
     :`<button class="res${k===sel?' sel':''}" data-k="${k}"><span class="kind">${h.t==='voc'?'Vocation':'Book'}</span><span class="nm">${esc(h.n)}</span><span class="meta">filter</span></button>`).join(''):'<div class="res"><span class="meta">No voice matches. Try a shorter name.</span></div>';
   box.classList.add('open');}
 function choose(h){if(!h)return;$('#results').classList.remove('open');$('#search').value='';$('#search').blur();
-  if(h.t==='play'){if(!REL_PLAY.start(h.scope))REL_PLAY.openPicker();return;}
+  if(h.t==='play'){if(!REL_PLAY.start(h.scope,{paused:true}))REL_PLAY.openPicker();return;}
   if(h.t==='w'){enterWord([h.f],true,h.f);}else if(h.t==='v'){openVoice(h.i);}else if(h.t==='voc'){st.voc=new Set([h.i]);renderFilters();apply();$('#rail').classList.remove('closed');}
   else{st.books=new Set([h.i]);st.test='all';renderFilters();apply();$('#rail').classList.remove('closed');}}
 $('#search').addEventListener('input',search);
@@ -511,6 +511,10 @@ $('#about-body').innerHTML=`<h3>What you're looking at</h3><p>Every voice in the
 $('#btn-about').onclick=()=>{const a=$('#about');a.style.display=a.style.display==='flex'?'none':'flex';};
 
 /* ── links: #v=<id> or #p=<idA>.<idB>, plus filters ── */
+/* the current filters as link parameters (Play's Share adds them so the shared run plays the same) */
+function filterQuery(){const q=new URLSearchParams(),f0=fresh(),ser=(k,s)=>{const a=[...s].sort().join(',');if(a!==[...f0[k]].sort().join(','))q.set(k,a||'none');};
+  ['roles','g','nat','sph','books','voc'].forEach(k=>ser(k,st[k]));if(st.test!=='all')q.set('test',st.test);if(st.era[0]||st.era[1]!==EV.length-1)q.set('era',st.era.join('-'));if(st.min)q.set('min',st.min);
+  return q.toString();}
 function writeHash(){const q=new URLSearchParams();if(openState&&openState.t==='v')q.set('v',V[openState.i].id);else if(openState&&openState.t==='e')q.set('p',V[P[openState.i].a].id+'.'+V[P[openState.i].b].id);
   else if(st.focus>=0)q.set('f',V[st.focus].id);
   const f0=fresh();const ser=(k,s)=>{const a=[...s].sort().join(',');if(a!==[...f0[k]].sort().join(','))q.set(k,a||'none');};
@@ -538,7 +542,7 @@ $('#btn-full').onclick=()=>{if(document.fullscreenElement)document.exitFullscree
 function showCast(mask){const nt=new Float32Array(V.length),et=new Float32Array(P.length),pulse=[];
   V.forEach((v,i)=>{nt[i]=mask[i]?1:.03;});P.forEach((p,e)=>{if(mask[p.a]&&mask[p.b]){et[e]=1;pulse.push(e);}});
   if(S.setNodeTargets){S.setFocus(-1);S.setNodeTargets(nt);S.setEdgeTargets(et);S.setPulseEdges(pulse.sort((a,b)=>pw(b)-pw(a)));}}
-window.REL_UI={get st(){return st;},okV,okE,apply,closePanel,showCast,writeHash,readHash,bookScope};
+window.REL_UI={filterQuery,get st(){return st;},okV,okE,apply,closePanel,showCast,writeHash,readHash,bookScope};
 
 /* ── start ── */
 $('#intro-sub').textContent=`${fmt(M.speakers)} speakers · ${fmt(M.pairs)} relationships · ${fmt(M.speeches)} speeches`;

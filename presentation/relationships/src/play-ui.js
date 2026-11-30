@@ -52,7 +52,9 @@ function start(scope,opts={}){
   $('#cine-title h2').textContent=C.scopeTitle(D,scope);
   $('#cine-title p').textContent=`${fmt(n)} conversation${n>1?'s':''} · ${fmt(S.cast.length)} voices · in Bible order`;
   $('#cine-end').classList.remove('on');$('#cine-auto').classList.remove('on');
-  $('#cine-big').classList.toggle('on',S.paused&&!opts.restart);S.titleOn=null;
+  /* the start card: the scope's title and size, with a big play button (picker, search, panels and links all open here) */
+  const card=S.paused&&!opts.restart;$('#cine-start').classList.toggle('on',card);S.titleOn=null;S.noTitle=card;
+  if(card){$('#cine-start h3').textContent=C.scopeTitle(D,scope);$('#cine-start p').textContent=`${fmt(n)} conversation${n>1?'s':''} · ${fmt(S.cast.length)} voices · in Bible order`;}
   drawDensity();syncBar();showControls();
   if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>h.start&&h.start(S,opts));
   return true;}
@@ -64,7 +66,7 @@ function teardown(restore){if(!S)return;
 function exit(opts={}){if(!S)return;const fired=S.mem.fired.slice(),wasFs=S.fs;
   teardown(true);
   body.classList.remove('cinema','idle');$('#cinema').setAttribute('aria-hidden','true');
-  ['#cine-end','#cine-big','#cine-auto','#cine-title'].forEach(s=>$(s).classList.remove('on'));$('#cine-cogp').classList.remove('open');
+  ['#cine-end','#cine-start','#cine-auto','#cine-title'].forEach(s=>$(s).classList.remove('on'));$('#cine-cogp').classList.remove('open');
   UI.apply(false);dispatchEvent(new Event('resize'));   /* hands the camera insets back to the explorer */
   if(opts.explore)UI.showCast(fired);else if(R.home)R.home();
   if(wasFs&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});
@@ -97,7 +99,7 @@ function fireAt(k,t){const si=S.idx[k],h=S.mem.fire(k),c=colourOf(si),rate=S.fac
 function frame(dt,t){if(!S)return;S.t=t;FX.update(t);
   if(S.t0<0)S.t0=t;
   if(S.phase==='intro'){if(S.paused)S.t0=t-1;const a=t-S.t0;  /* a paused opening (from a link) holds on the title card */if(a>=2.5&&!S.paused)S.phase='play';}
-  {const a=t-S.t0,on=S.phase==='intro'&&a>.4&&a<2.1;if(on!==S.titleOn){S.titleOn=on;$('#cine-title').classList.toggle('on',on);}}
+  {const a=t-S.t0,on=S.phase==='intro'&&!S.noTitle&&a>.4&&a<2.1;if(on!==S.titleOn){S.titleOn=on;$('#cine-title').classList.toggle('on',on);}}
   if(S.phase==='play'&&!S.paused&&!S.scrubbing){S.tBase+=dt*S.factor*C.SPEEDS[S.speed];
     while(S.k<S.n&&S.starts[S.k]<=S.tBase)fireAt(S.k++,t);
     if(S.k>=S.n&&S.tBase>=S.starts[S.n])end();}
@@ -109,17 +111,22 @@ function frame(dt,t){if(!S)return;S.t=t;FX.update(t);
 /* ── the camera: it plans ahead from the speeches it knows are coming (DR.plan) and moves on critically
    damped springs, so it eases into every move, leans toward a far jump before it happens (easing out and
    tilting up to see across), then settles back in. No snaps, no per-speech pumping. ── */
-function camInit(){const c=R.camState();S.cs={t:c.t.map(x=>({x,v:0})),r:{x:c.r,v:0},th:{x:c.th,v:0},ph:{x:c.ph,v:0}};S.thT=c.th;S.phT=1.28;S.pairKey='';}
+function camInit(){const c=R.camState();S.cs={t:c.t.map(x=>({x,v:0})),r:{x:c.r,v:0},th:{x:c.th,v:0},ph:{x:c.ph,v:0}};S.thT=c.th;S.thA=c.th;S.phT=1.28;S.pairKey='';}
 function drive(dt,t){if(!S.cs)camInit();const cs=S.cs,spb=1/(S.factor*C.SPEEDS[S.speed]);let tgt;
-  S.thT+=.045*dt;   /* a slow, steady orbit keeps the depth alive */
+  S.thT+=.045*dt;S.thA=(S.thA??S.thT)+.045*dt;   /* a slow, steady orbit keeps the depth alive; thA is where that orbit alone would be */
   if(S.phase==='intro'||S.phase==='end'||S.gathered){
     const pts=S.phase==='end'?V.map((v,i)=>i).filter(i=>S.mem.fired[i]).map(pointOf):[...S.cast].map(pointOf);
     tgt=frameFor(pts.length?pts:[...S.cast].map(pointOf));S.phT=1.25;}
   else{const p=DR.plan(D,S.idx,S.starts,S.tBase,spb,R.pos,safeView(),cs.th.x,cs.ph.x,{lead:1.8,trail:1.2,minDist:.5,maxDist:R.HOME_R()*1.3,crowd:14,quantile:.85});   /* fast runs follow the story under way */
-    tgt={t:p.center,r:p.dist};
+    /* everyone whose name is showing stays in frame too, so no name or thread is left off screen */
+    const named=SET.labels==='off'?[]:labelList().filter(x=>x.op>.3).map(x=>pointOf(x.i));
+    const needNames=named.length?Math.min(R.HOME_R()*1.3,DR.fitDistance(named,p.center,cs.th.x,cs.ph.x,safeView())):0;
+    tgt={t:p.center,r:Math.max(p.dist,needNames)};
     /* turn part of the way toward seeing the exchange, or the coming jump, side-on; only when that changes */
     const key=p.k+'|'+(p.jump>.25?1:0);
-    if(p.pair&&key!==S.pairKey){S.pairKey=key;const b=DR.broadsideTheta(p.pair[0],p.pair[1],S.thT);S.thT+=(b-S.thT)*.5;}
+    /* at most one new side-on turn every 2.5 s, and never more than half a turn either side of the slow orbit, so it can't spin round and round */
+    if(p.pair&&key!==S.pairKey&&t-(S.turnT||-9)>2.5){S.pairKey=key;S.turnT=t;const b=DR.broadsideTheta(p.pair[0],p.pair[1],S.thT);S.thT+=(b-S.thT)*.5;}
+    S.thT=Math.max(S.thA-Math.PI/2,Math.min(S.thA+Math.PI/2,S.thT));
     S.phT=1.28+.1*Math.sin(t*.09)-.28*Math.min(1,p.jump/.8);}   /* tilt up to see across a big jump */
   for(let a=0;a<3;a++)DR.spring(cs.t[a],tgt.t[a],1.6,dt);
   DR.spring(cs.r,tgt.r,1.4,dt);DR.spring(cs.th,S.thT,.8,dt);DR.spring(cs.ph,S.phT,1,dt);
@@ -129,7 +136,7 @@ function end(){S.phase='end';
   $('#cine-end').classList.add('on');showControls();}
 
 /* ── transport ── */
-function setPaused(p){if(!S)return;S.paused=p;$('#cine-big').classList.remove('on');
+function setPaused(p){if(!S)return;S.paused=p;$('#cine-start').classList.remove('on');
   if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>h.pause&&h.pause(S,p));
   if(!p){if(S.phase==='end'){replay();return;}if(S.cam==='free'&&SET.camera==='auto'){S.cam='auto';camInit();$('#cine-auto').classList.remove('on');}enterFull();}
   showControls();}
@@ -164,7 +171,16 @@ $('#cb-speed').onclick=()=>{if(S){S.speed=(S.speed+1)%C.SPEEDS.length;showContro
 $('#cb-exit').onclick=()=>exit();
 $('#cine-big').onclick=()=>setPaused(false);
 $('#cine-auto').onclick=()=>{if(!S)return;S.cam='auto';camInit();$('#cine-auto').classList.remove('on');};
+/* Share: a link to this run with every setting and the current filters; it opens on the start card */
+function shareLink(){const set={style:SET.style,colour:SET.colour,music:SET.music,names:SET.names,labels:SET.labels,glow:SET.glow},
+  fq=UI.filterQuery?UI.filterQuery():'';
+  return location.origin+location.pathname+'#'+C.playHash(D,S.scope,{s:C.SPEEDS[S.speed],g:S.gathered?1:0,cap:SET.cap,set})+(fq?'&'+fq:'');}
+async function share(btn){const url=shareLink(),title=`${C.scopeTitle(D,S.scope)} · SourceView Relationships`;
+  try{if(navigator.share&&matchMedia('(pointer:coarse)').matches){await navigator.share({title,url});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+  try{await navigator.clipboard.writeText(url);btn.textContent='Link copied ✓';}catch(e){prompt('Copy this link',url);}
+  setTimeout(()=>{btn.textContent='Share';},2200);}
 $('#cine-end').addEventListener('click',e=>{const b=e.target.closest('[data-end]');if(!b||!S)return;const a=b.dataset.end;
+  if(a==='share'){share(b);return;}
   if(a==='again')replay();else if(a==='explore')exit({explore:true});else{exit();if(window.REL_PLAY.openPicker)window.REL_PLAY.openPicker();}});
 
 /* the presenter takes the camera by dragging, pinching or scrolling */
@@ -181,6 +197,7 @@ document.addEventListener('keydown',e=>{if(!S)return;showControls();
   if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&e.key!=='Escape')return;
   const k=e.key;let used=true;
   if(k===' '||k==='Spacebar')setPaused(!S.paused&&S.phase!=='end');
+  else if(k==='Enter'&&$('#cine-start').classList.contains('on'))setPaused(false);
   else if(k==='ArrowLeft'||k==='PageUp')step(-1);
   else if(k==='ArrowRight'||k==='PageDown')step(1);
   else if(k==='ArrowUp')speed(1);else if(k==='ArrowDown')speed(-1);
@@ -224,7 +241,7 @@ function openPicker(){if(S)return;renderPicker();pp.classList.add('open');setTim
 function closePicker(){pp.classList.remove('open');}
 pp.addEventListener('click',e=>{if(e.target.closest('[data-ppclose]')){closePicker();return;}
   const tab=e.target.closest('[data-tab]');if(tab){ppTab=tab.dataset.tab;renderPicker();return;}
-  const b=e.target.closest('[data-ps]');if(b&&!b.disabled){closePicker();start(JSON.parse(b.dataset.ps));}});
+  const b=e.target.closest('[data-ps]');if(b&&!b.disabled){closePicker();start(JSON.parse(b.dataset.ps),{paused:true});}});
 $('#pp-q').addEventListener('input',renderPicker);
 $('#pp-q').addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closePicker();}
   if(e.key==='Enter'){const b=pp.querySelector('[data-ps]:not([disabled]).pp-row');if(b)b.click();}});
@@ -233,7 +250,7 @@ document.addEventListener('keydown',e=>{if(S)return;
   if((e.key==='p'||e.key==='P')&&!e.metaKey&&!e.ctrlKey&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&!document.querySelector('#verse.open,#video.open')){e.preventDefault();openPicker();}},true);
 $('#btn-play').onclick=openPicker;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-play]');if(!b)return;const [t,v]=b.dataset.play.split(':');
-  const scope=t==='voice'?{t,v:+v}:{t,v:+v.split('.')[0],w:+v.split('.')[1]};if(!start(scope))openPicker();});
+  const scope=t==='voice'?{t,v:+v}:{t,v:+v.split('.')[0],w:+v.split('.')[1]};if(!start(scope,{paused:true}))openPicker();});
 function hits(q){q=norm(q||'');if(q.length<2)return [];const out=[];
   const add=(scope,name)=>{const c=countFor(scope);if(c)out.push({t:'play',scope,n:'▶ Play '+name,c});};
   const score=n=>{const k=norm(n);return k.startsWith(q)?2:(' '+k).includes(' '+q)?1:0;};
@@ -244,13 +261,13 @@ function hits(q){q=norm(q||'');if(q.length<2)return [];const out=[];
   return out;}
 
 /* links: #play=… opens the scope's first frame paused with a big ▶ (browsers need a click for full screen) */
-function writePlayHash(){if(!S)return;try{history.replaceState(history.state,'','#'+C.playHash(D,S.scope,{s:C.SPEEDS[S.speed],g:S.gathered?1:0,cap:SET.cap}));}catch(e){}}
+function writePlayHash(){if(!S)return;try{history.replaceState(history.state,'','#'+shareLink().split('#')[1]);}catch(e){}}   /* the address bar always holds the full shareable link */
 (window.PLAY_HOOKS=window.PLAY_HOOKS||[]).push({start:()=>writePlayHash(),
   exit:()=>{try{history.replaceState(history.state,'',lastPrevHash||location.pathname+location.search);}catch(e){}if(UI.writeHash)UI.writeHash();},
   stop:s=>{lastPrevHash=s.prevHash;}});
 let lastPrevHash='';
 const fromHash=C.parsePlayHash(D,location.hash);
-if(fromHash){const o=fromHash;try{history.replaceState(history.state,'',location.pathname+location.search);}catch(e){}
+if(fromHash){const o=fromHash;Object.assign(SET,o.set||{});try{history.replaceState(history.state,'',location.pathname+location.search);}catch(e){}
   setTimeout(()=>{if(start(o.scope,{speed:o.s,cap:o.cap,at:o.at,paused:true,gather:!!o.g}))return;openPicker();},400);}
 
 /* ── the cog: every setting applies live ── */

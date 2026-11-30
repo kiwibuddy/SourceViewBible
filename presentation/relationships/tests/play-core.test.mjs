@@ -132,8 +132,8 @@ test('ticks: books across books, chapters within one', () => {
 
 test('parsePlayHash: good', () => {
   const D = fixture();
-  assert.deepEqual(C.parsePlayHash(D, '#play=book:EXO&s=4&g=1&cap=2&at=5'), { scope: { t: 'book', b: 1 }, s: 4, g: 1, cap: 2, at: 5 });
-  assert.deepEqual(C.parsePlayHash(D, 'play=nt'), { scope: { t: 'nt' }, s: 1, g: 0, cap: 3, at: 0 });
+  assert.deepEqual(C.parsePlayHash(D, '#play=book:EXO&s=4&g=1&cap=2&at=5'), { scope: { t: 'book', b: 1 }, s: 4, g: 1, cap: 2, at: 5, set: {} });
+  assert.deepEqual(C.parsePlayHash(D, 'play=nt'), { scope: { t: 'nt' }, s: 1, g: 0, cap: 3, at: 0, set: {} });
   assert.deepEqual(C.parsePlayHash(D, 'play=story:S002').scope, { t: 'story', s: 1 });
   assert.deepEqual(C.parsePlayHash(D, 'play=pair:11.13').scope, { t: 'pair', v: 1, w: 3 });
 });
@@ -157,7 +157,7 @@ test('playHash round-trips every scope type', () => {
   for (const scope of [{ t: 'all' }, { t: 'ot' }, { t: 'nt' }, { t: 'book', b: 2 }, { t: 'story', s: 0 }, { t: 'voice', v: 4 }, { t: 'pair', v: 1, w: 3 }]) {
     assert.deepEqual(C.parsePlayHash(D, C.playHash(D, scope, {})).scope, scope);
   }
-  assert.equal(C.playHash(D, { t: 'book', b: 0 }, { s: 2, g: 1, cap: 1, at: 7 }), 'play=book:GEN&s=2&g=1&cap=1&at=7');
+  assert.equal(C.playHash(D, { t: 'book', b: 0 }, { s: 2, g: 1, cap: 1, at: 7 }), 'play=book:GEN&s=2&ga=1&cap=1&at=7');
   assert.equal(C.playHash(D, { t: 'all' }, { s: 1, g: 0, cap: 3, at: 0 }), 'play=all');
 });
 
@@ -319,4 +319,17 @@ test('playable: the real Bible', () => {
   assert.equal(n({ t: 'book', b: book('Hebrews') }), 0);
   assert.equal(n({ t: 'book', b: book('Proverbs') }), 17);
   assert.equal(n({ t: 'book', b: book('Ecclesiastes') }), 20);
+});
+
+test('playHash: a shared link carries every setting, and bad values are ignored', () => {
+  const D = fixture(), set = { style: 'neural', colour: 'heat', music: 'off', names: 'long', labels: 'cast', glow: 'short' };
+  const h = C.playHash(D, { t: 'book', b: 1 }, { s: 2, g: 1, cap: 2, set });
+  assert.deepEqual(C.parsePlayHash(D, h).set, set);
+  assert.deepEqual(C.parsePlayHash(D, 'play=all&st=bogus&col=heat').set, { colour: 'heat' });
+});
+
+test('parsePlayHash: gather uses ga, so the gender filter (g=F) in the same link is not mistaken for it', () => {
+  const D = fixture();
+  assert.equal(C.parsePlayHash(D, 'play=all&g=F').g, 0);
+  assert.equal(C.parsePlayHash(D, 'play=all&ga=1&g=F').g, 1);
 });
