@@ -1,0 +1,240 @@
+# SourceView Relationships: Play mode ("Lightning")
+
+Status: draft for Nathaniel's approval · 2026-11-30
+Applies to: `presentation/relationships/` (live at https://sourceview-relationships.vercel.app)
+
+## Intent
+
+Press Play and watch the Bible's conversations happen. Every speech becomes a bolt of light from the speaker to the people they speak to. Stars flare and cool down, and the web of relationships builds up as you watch, like lightning or a live brain scan. Play it for the whole Bible, a testament, a book, or one story.
+
+**Why:** presentation and visual exploration. The main goal is a "wow" moment on a big screen (the YouVersion meeting, talks, demos), followed by people exploring it themselves. It runs **full screen and cinematic by default**. A small cog lets the presenter adjust what shows without leaving the moment.
+
+## Goals
+
+1. One button starts a full-screen, cinematic playback of the speeches in a chosen scope: Whole Bible, Old/New Testament, a book, or a story.
+2. Before the first bolt, the **cast** of the scope (everyone who speaks or is spoken to in it) is visible. Everyone else nearly disappears.
+3. Each speech is drawn as lightning from speaker to listener(s), then fades into a glowing "memory" that builds up over the run.
+4. The camera works like a director. It zooms in for small, close exchanges, pulls back for crowds or speakers far apart, and never jerks.
+5. Pause, step, change speed and scrub at any point.
+6. A cog in the top right (shown when the mouse moves or the screen is tapped, hidden while playing untouched) holds the settings: captions, labels, arrangement (keep places or gather the cast), colour, afterglow, camera.
+
+## Non-goals (v1)
+
+- Historical chronology. Order is **Bible (canonical) order**, the order the speeches already sit in. Chronological journeys from SourceView Together (Gospels, David's life) are a possible v2.
+- Sound or music.
+- Video export. Screen recording covers it for now.
+- New Bible text. Captions use what the page already has: names, references and the existing short excerpts.
+- Changes to the saved 3D layout (`tools/layout.mjs` output).
+
+## Anti-goals (a failure even if it works)
+
+- **Inventing relationships.** A bolt is drawn only for a real speech in the data, from its real speaker to its real listener(s).
+- **Motion sickness.** No fast cuts, no camera whip, no strobing.
+- **Noise at whole-Bible scale.** The whole-Bible run must still read as structure (regions lighting, a web forming), not just flicker.
+- **Implying "real time" means history.** Wording says "in Bible order".
+- **Looking finished but breaking the existing page.** Exploration mode, filters, panels, word search and links all keep working as they do now.
+
+## What already exists (and what this builds on)
+
+- `data/rel.json` → `spans`: 6,485 speeches already in canonical order. Each is `[speaker, [listeners], book, "c:v", words, role, excerpt]`. 574 have no named listener and 556 have several.
+- `pairs` (1,612 threads) and `voices` (1,257, each with a fixed 3D position `p`).
+- `src/scene.js`: three.js r149 classic build. Stars are one `Points` draw, threads are one `LineSegments` draw with additive blending, and there are travelling pulses. The camera eases toward a target (`T.t`, `T.r`) and already has `flyTo`, `home`, `zoomAt` and screen insets.
+- `src/ui.js`: filters, hash links (`#v=`, `#p=`, `#w=`), full screen (`F`), panels and verse pop-up.
+- **Stories:** SourceView Together's `assets/data/SegmentTitles.json` (SVB-Reader repo) has 365 named stories with book and verse range (e.g. S001 "God Creates", Gen 1:1–2:25). A first test placed 6,390 of 6,485 speeches in a story. The rest are half-verse bounds (`19:8a`/`19:8b`) and the two stories that cross books, both fixable.
+
+Measured on the data:
+
+| Scope | Speeches | Cast |
+|---|---|---|
+| Story (median / max) | 13 / 75 | 7 / 28 |
+| Genesis | 611 | 103 |
+| Whole Bible | 6,485 | 1,257 |
+
+A story's cast is usually spread out on the map. The median cast radius is about 0.34 of the sky's radius and the 90th percentile is about 0.93, because God and Jesus sit near the centre and talk to everyone. **So with "keep places", the camera frames the current exchange, not the whole cast.**
+
+## Approaches considered
+
+| | What it is | Trade-off |
+|---|---|---|
+| **A. Keep places** | Stars stay where they are; the camera frames whoever is talking. | Honest and repeatable. The same "brain", different regions firing. Spread-out casts mean more zooming out. |
+| **B. Gather the cast** | For the chosen scope, the cast slides into a compact local arrangement, then slides back after. | Intimate and readable for stories. Positions change between scopes, so the "one map" feeling is lost. |
+| C. Separate 2D timeline view | Flat diagram outside the 3D sky. | Rejected: loses the wow and duplicates the page. |
+
+**Decision (Nathaniel):** build both A and B and switch between them in the cog. **Default: A (Keep places)**, because the brain-scan idea depends on a fixed map. B is greyed out for Whole Bible and Testament, since the cast there is the whole map.
+
+## The experience
+
+### Entering
+
+- A **▶ Play** button in the top bar (and key `P`) opens a small **scope picker**: Whole Bible · Old Testament · New Testament · Book (list) · Story (searchable list of the 365, grouped by book). The search box also offers books and stories as "▶ Play Genesis".
+- When a voice or conversation panel is open, it gets a "▶ Play their conversations" link (scope = that voice's or pair's speeches). *(Builder's call whether this lands in v1 or v1.1.)*
+- Choosing a scope enters **cinema mode**:
+  - Request browser full screen.
+  - Hide the header, filter rail, legend, panels and labels.
+  - Show the transport and cog briefly, then fade them out.
+
+### Opening beat (about 2.5 s at any speed)
+
+1. Everything not in the cast fades to about 4%.
+2. The camera settles on the cast.
+3. A title card fades in, lower third: **"Genesis"** · "611 conversations · 103 voices · in Bible order".
+4. Cast stars glow faintly, waiting.
+5. The card fades and the first bolt fires.
+
+### Each speech: the bolt
+
+Speech `s` fires at its start time:
+
+1. **Charge (0–80 ms).** The speaker star brightens and a small shock ring expands from it.
+2. **Strike (80–220 ms).**
+   - A jagged bolt jumps from speaker to each listener.
+   - The bolt has a white-hot core and a glow in the speaker's colour. It is rebuilt 2–3 times in this window to flicker, then settles onto the straight thread.
+   - Several listeners: the bolt **forks**.
+   - No named listener: a **ripple** spreads from the speaker instead (the "spoke to the crowd / to no one named" case).
+3. **Afterglow.** The thread and both stars carry **heat**, which spikes on the strike and decays (time constant around 2.5 s of screen time).
+4. **Memory.** They never fall fully dark. Anything that has fired keeps a floor glow that grows with how often it has fired: `floor = 0.12 + 0.28·log1p(count)/log1p(maxCount)`. By the end, the web that happened is visible.
+
+Heat is what makes it look like a brain scan. In the "Heat" colour setting, stars and threads move along a ramp (deep blue → cyan → white) by heat, instead of using voice colours.
+
+### Timing
+
+- Each speech has a **base duration** at 1×: `d = clamp(0.35 + 0.12·√words, 0.35, 2.2)` seconds. Longer speeches hold a little longer, and the Sermon on the Mount (11,251 words) can't stall the run.
+- Start times are cumulative: `start[k+1] = start[k] + d[k] / speedFactor`.
+- **Visual effects run on screen time, not on the schedule.** So at high speed, bolts overlap naturally. That overlap is what turns the whole-Bible run into a storm.
+- **Default speed per scope**, so a run feels right without touching anything:
+
+| Scope | Target length at 1× |
+|---|---|
+| Story | about 20–40 s |
+| Book | about 60–90 s |
+| Testament | about 2 min |
+| Whole Bible | about 3 min |
+
+- Speed buttons are relative to that default: ½× · 1× · 2× · 4× · 8×.
+- **Pause** freezes the schedule but keeps the afterglow breathing gently, so it stays alive on screen.
+- **Step** (← →) jumps to the previous/next speech and fires it.
+- **Scrub:** dragging the bar rebuilds the memory glow up to that point instantly (sum of counts so far) and fires no bolts while dragging.
+
+### The camera director (Keep places)
+
+Each frame:
+
+1. Build a weighted set of points: the **current speech's** speaker + listeners (weight 1), the **next two speeches** (0.5), and anything that fired in the **last ~3 s** (0.25).
+2. Target = weighted centroid. Radius = the weighted spread × a margin, converted to camera distance. Clamp between the existing zoom limits (0.45 and the home distance).
+3. **Hysteresis**, so it doesn't twitch:
+   - Re-frame only when a new point leaves the inner 70% of the current frame, or the needed radius changes by more than 35%.
+   - Hold each framing at least 1.2 s of screen time.
+4. Ease with the scene's existing damping, slower when pulling out than when pushing in, so zooming out feels like taking a breath.
+5. A slow orbit drift continues throughout, so the 3D depth stays visible.
+
+Results:
+
+- Two close voices → tight push in.
+- A cross-map exchange (God ↔ a prophet far away) → smooth pull back.
+- At whole-Bible speed the set is large, so the camera mostly holds wide and drifts.
+
+**Manual override.** Dragging, pinching or scrolling hands the camera to the presenter. A small "Auto camera" pill appears, and tapping it (or pressing Play after a pause) gives control back.
+
+### Gather the cast (option B)
+
+- On scope start (or when toggled mid-run), compute a compact layout **for the cast only**:
+  - Run a small force layout in the browser over the cast's threads in the scope (≤ 28 voices for stories, low hundreds for big books; about 400 iterations runs fast enough).
+  - Seed it from the real positions shrunk toward their centroid, so the rough orientation is kept: God stays "above" if God was above.
+- Tween cast stars and their threads to the new positions over 1.2 s, and back on exit or toggle-off.
+- **Implementation note:** threads currently store fixed endpoints (`ep` filled once from `voices[i].p`). In B, thread endpoints must follow the star positions each frame while tweening, and while gathered.
+- The camera frames the whole gathered cast. It is compact, so this is close.
+
+### Captions and labels (cog)
+
+- **Captions** (lower third): Off · **Names** ("Jesus → Simon Peter") · **Names + reference** (default) · Names + reference + excerpt.
+  - The excerpt option carries the existing Tyndale caveat and stays off by default until Tyndale approves.
+  - Captions appear only when the next speech is at least ~0.6 s of screen time away (at high speed they would be unreadable). Otherwise the caption shows the **current book and chapter**.
+- **Star labels:** Off · **Speaking now** (default: labels flash on with the strike and fade with the heat) · Whole cast.
+
+### The cog (top right)
+
+- Visible whenever the transport is visible: on mouse move, tap or key press. Hidden after 2.5 s of no input while playing. Always visible while paused.
+- Opening it pauses auto-hide. Changes apply live, with no restart.
+
+| Setting | Options (default **bold**) |
+|---|---|
+| Captions | Off · Names · **Names + reference** · + Excerpt |
+| Star labels | Off · **Speaking now** · Whole cast |
+| Arrangement | **Keep places** · Gather the cast |
+| Colour | **Voices** · Spheres · Heat |
+| Afterglow | Short · **Medium** · Permanent |
+| Camera | **Auto** · Free |
+| Speed | ½× · **1×** · 2× · 4× · 8× |
+| Filters | **Apply current filters** · Ignore filters |
+
+"Apply current filters" means a run respects the existing filter rail, so "Women" + Play Genesis plays only the conversations a woman is part of. Thread visibility already follows this rule.
+
+### Transport (bottom, minimal)
+
+```
+▶︎/❚❚   ‹  ›   1×   Genesis 22:7 · Isaac → Abraham        [⚙]
+▁▂▅▃▁▁▇▆▂▁▃▅▂▁▁▂▆▇▃▁▁▂▅▃  (density of speeches, book or chapter ticks; drag to scrub)
+```
+
+The density bar is a histogram of speeches across the scope, tinted by sphere. It doubles as a map of where the conversation is busy.
+
+### Ending
+
+- After the last speech, the camera pulls back to frame everything that fired and holds on the finished web.
+- The end card reads "Genesis: 611 conversations, 103 voices", with **Play again** · **Choose another** · **Explore** (leave cinema mode, with the fired cast left focused so people can click in).
+
+### Keys and presenter clickers
+
+| Key | Action |
+|---|---|
+| Space | play / pause |
+| ← → | step |
+| PageUp / PageDown | step (so a presentation clicker works) |
+| ↑ ↓ | speed |
+| C | cycle captions |
+| G | gather toggle |
+| H | heat colour |
+| `,` | open the cog |
+| Esc | pause, then a second press leaves cinema mode |
+
+### Links
+
+`#play=story:S001`, `#play=book:GEN`, `#play=nt`, `#play=all`. Optional extras:
+
+- `&s=4` (speed)
+- `&g=1` (gather)
+- `&cap=0..3`
+- `&at=<speech index>` (start point)
+
+Opening such a link shows the scope's first frame paused, with a big ▶. Browsers require a click before going full screen.
+
+## Data changes
+
+- `tools/build_data.py` (or a new `tools/build_stories.py`) reads SVB-Reader `assets/data/SegmentTitles.json` and adds to `rel.json`:
+  - `stories: [{id, t, b, c1, v1, c2, v2}]` (365 rows, a few KB)
+  - `spanStory: Int16Array-like list` mapping each speech to its story, or −1
+- Path is configurable, defaulting to `~/Documents/GitHub/SVB-Reader`.
+- **Half-verse bounds:** `8a` counts as an upper bound at verse 8; `8b` as a lower bound at verse 8. A speech in a split verse goes to the earlier story.
+- **Two stories cross books:** 1 Sam 31 → 2 Sam 2:7, and 1 Kgs 22:41 → 2 Kgs 3:27. Handle both.
+- Report how many speeches end up unassigned.
+- No new Bible text.
+
+## Rendering notes (builder's latitude within these)
+
+- **Bolts:** WebGL lines are always 1 px, so bolts need camera-facing **ribbons** (quads) for thickness, or a core line plus glow sprites along the path. Use a fixed pool (about 160 bolts × 12 segments) in one buffer, with no allocation per speech.
+- **Glow/bloom:** r149 no longer ships `examples/js`, so `UnrealBloomPass` can't be loaded the classic way. Write a small bloom of your own (bright-pass → two blur passes at half resolution → additive composite), only in cinema mode, and turn it off automatically on weak GPUs or phones (frame time > 22 ms for 2 s).
+- **Heat:** one `Float32Array` per star and per thread, updated per frame, feeding the existing `aHi` / `aAlpha` attributes plus a new heat attribute.
+- **Performance target:** 60 fps on a recent laptop driving a projector at whole-Bible 8×. Peak is about 36 speeches per second at the whole-Bible default, so roughly 60–120 live bolts.
+- Everything stays in the single self-contained `index.html` built by `build.py`, works offline, and needs no new libraries.
+
+## Constraints
+
+- No change to how exploration mode looks or behaves.
+- Mobile works (portrait cinema mode with smaller captions), but tuning is for 16:9 laptop and projector.
+- The Tyndale NLT API ends 1 Jan 2027. Play mode doesn't depend on it.
+- Excerpts in captions remain subject to the README's Tyndale permission note.
+- David Joel Hamilton attribution is unaffected (play mode doesn't show sphere teaching).
+
+## Left to the builder
+
+Exact easing curves, bolt shape algorithm, colours of the heat ramp, layout of the scope picker, bloom parameters, and whether the panel "Play their conversations" links make v1.
