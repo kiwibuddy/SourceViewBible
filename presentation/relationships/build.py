@@ -28,6 +28,10 @@ def main():
         script(read("vendor/three.min.js")),
         script(read("src/scene.js")),
         script(read("src/ui.js")),
+        script(read("src/play-core.js")),
+        script(read("src/play-director.js")),
+        script(read("src/play-fx.js")),
+        script(read("src/play-ui.js")),
         "</body>\n</html>\n",
     ])
     (HERE / "index.html").write_text(html, encoding="utf-8")

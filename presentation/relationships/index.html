@@ -472,7 +472,9 @@ window.REL_DATA={"meta":{"voices":1257,"speakers":893,"pairs":1612,"speeches":64
 /* SourceView Relationships · 3D constellation engine (three.js r149, classic build)
    Exposes window.REL_SCENE. The UI sets target visibility per voice and per thread; the scene eases toward it.
    API: setNodeTargets(Float32Array N), setEdgeTargets(Float32Array E), setFocus(i|-1), setEdgeColorMode('role'|'sphere'),
-        setPulseEdges(int[]), flyTo(i), home(), onHover(fn), onClick(fn), labelsFor(fn) */
+        setPulseEdges(int[]), flyTo(i), home(), onHover(fn), onClick(fn), labelsFor(fn)
+   Play mode hooks: three, pos, setPositions(arr|null), setHeat(node|null, edge|null), setColourMode('voices'|'spheres'|'heat'),
+        setCamTarget([x,y,z], r), setDrift(bool), onManualCamera(fn), onFrame(fn(dt,t)), setRenderHook(fn|null), getLabelsFn(), HOME_R() */
 (function(){
 'use strict';
 const THREE=window.THREE, D=window.REL_DATA, R=window.REL_SCENE={};
@@ -501,19 +503,25 @@ const pos=new Float32Array(N*3),col=new Float32Array(N*3),size=new Float32Array(
 const nodeTarget=new Float32Array(N).fill(1),hiTarget=new Float32Array(N);
 V.forEach((v,i)=>{pos.set(v.p,i*3);const c=new THREE.Color(ROLE_COL[v.r]||ROLE_COL.support);col.set([c.r,c.g,c.b],i*3);
   size[i]=v.w?7+52*Math.sqrt(v.w/maxW):5+Math.min(7,Math.sqrt(v.heard||1)*1.4);kind[i]=v.w?0:1;delay[i]=rank[i]*1.5+rnd(i)*.25;});
-const size0=size.slice(),sizeT=size.slice();
+const size0=size.slice(),sizeT=size.slice(),pos0=pos.slice(),colRole=col.slice(),colSph=new Float32Array(N*3),heatN=new Float32Array(N);
+const sphArg=a=>{let j=-1,m=0;a.forEach((x,k)=>{if(x>m){m=x;j=k;}});return j;};
+V.forEach((v,i)=>{const j=sphArg(v.sph),c=new THREE.Color(j<0?'#7E8C98':SPH_COL[j]);colSph.set([c.r,c.g,c.b],i*3);});
 const ng=new THREE.BufferGeometry();
 ng.setAttribute('position',new THREE.BufferAttribute(pos,3));ng.setAttribute('aColor',new THREE.BufferAttribute(col,3));
 ng.setAttribute('aSize',new THREE.BufferAttribute(size,1));ng.setAttribute('aKind',new THREE.BufferAttribute(kind,1));
 const aAlpha=new THREE.BufferAttribute(alpha,1),aHi=new THREE.BufferAttribute(hi,1);
+const aHeatN=new THREE.BufferAttribute(heatN,1);ng.setAttribute('aHeat',aHeatN);
 ng.setAttribute('aRank',new THREE.BufferAttribute(rank,1));ng.setAttribute('aAlpha',aAlpha);ng.setAttribute('aHi',aHi);ng.setAttribute('aDelay',new THREE.BufferAttribute(delay,1));
-const U={uT:{value:0},uPR:{value:DPR},uScale:{value:1},uE:{value:0},uO:{value:0},uLod:{value:1}};
+const U={uT:{value:0},uPR:{value:DPR},uScale:{value:1},uE:{value:0},uO:{value:0},uLod:{value:1},uHeatOn:{value:0},uHeatMode:{value:0}};
+/* heat ramp for the "Heat" colour setting: deep blue → cyan → white */
+const RAMP=`vec3 ramp(float h){h=clamp(h,0.,1.);return h<.5?mix(vec3(.106,.165,.541),vec3(.184,.827,1.),h*2.):mix(vec3(.184,.827,1.),vec3(1.),(h-.5)*2.);}`;
 const nodeMat=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending,
-  vertexShader:`attribute vec3 aColor;attribute float aSize,aKind,aAlpha,aHi,aDelay,aRank;uniform float uT,uPR,uScale,uLod;varying vec3 vC;varying float vA,vK,vH;
-    void main(){float k=clamp((uT-aDelay)/1.2,0.,1.);k=1.-pow(1.-k,3.);vec3 p=position*mix(.04,1.,k);vec4 mv=modelViewMatrix*vec4(p,1.);
+  vertexShader:`attribute vec3 aColor;attribute float aSize,aKind,aAlpha,aHi,aDelay,aRank,aHeat;uniform float uT,uPR,uScale,uLod,uHeatOn,uHeatMode;varying vec3 vC;varying float vA,vK,vH;
+    ${RAMP}
+    void main(){float ht=aHeat*uHeatOn;float k=clamp((uT-aDelay)/1.2,0.,1.);k=1.-pow(1.-k,3.);vec3 p=position*mix(.04,1.,k);vec4 mv=modelViewMatrix*vec4(p,1.);
       float d=max(.05,-mv.z),nr=${REF.toFixed(2)}/d,need=.55+aRank*2.4,rv=.34+.66*smoothstep(need*.55,need,nr);rv=mix(1.,max(rv,aHi),uLod);
-      gl_Position=projectionMatrix*mv;gl_PointSize=min(150.*uPR,max(2.5,aSize*uPR*uScale*${(3.2/REF).toFixed(4)}*pow(nr,${GROW.toFixed(2)})*(1.+.7*aHi)))*k;
-      vC=aColor;vA=aAlpha*k*rv;vK=aKind;vH=aHi;}`,
+      gl_Position=projectionMatrix*mv;gl_PointSize=min(150.*uPR,max(2.5,aSize*uPR*uScale*${(3.2/REF).toFixed(4)}*pow(nr,${GROW.toFixed(2)})*(1.+.7*aHi+.6*min(ht,1.))))*k;
+      vC=uHeatMode>.5?ramp(ht):aColor;vA=max(aAlpha,min(ht,1.2))*k*mix(rv,1.,min(ht,1.));vK=aKind;vH=max(aHi,ht);}`,
   fragmentShader:`varying vec3 vC;varying float vA,vK,vH;
     void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;vec3 c;float a;
       if(vK>.5){float ring=smoothstep(.2,.0,abs(r-.6));float halo=smoothstep(1.,.2,r)*.12;c=vC*(ring+halo)+vec3(1.)*ring*.2*vH;a=(ring*.85+halo)*vA;}
@@ -532,12 +540,14 @@ P.forEach((p,e)=>{ep.set(V[p.a].p,e*6);ep.set(V[p.b].p,e*6+3);
 ec.set(ecRole);
 const eg=new THREE.BufferGeometry();eg.setAttribute('position',new THREE.BufferAttribute(ep,3));
 const aEC=new THREE.BufferAttribute(ec,3),aEA=new THREE.BufferAttribute(ea,1);eg.setAttribute('aColor',aEC);eg.setAttribute('aAlpha',aEA);
+const heatE=new Float32Array(E*2),aHeatE=new THREE.BufferAttribute(heatE,1);eg.setAttribute('aHeat',aHeatE);const ep0=ep.slice();
 const eWeak=new Float32Array(E*2);for(let e=0;e<E;e++)eWeak[e*2]=eWeak[e*2+1]=1-edgeBase[e];eg.setAttribute('aWeak',new THREE.BufferAttribute(eWeak,1));
 const edgeMat=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending,
-  vertexShader:`attribute vec3 aColor;attribute float aAlpha,aWeak;uniform float uE,uLod;varying vec3 vC;varying float vA;
-    void main(){vec4 mv=modelViewMatrix*vec4(position,1.);float nr=${REF.toFixed(2)}/max(.05,-mv.z),need=.6+aWeak*2.2;
+  vertexShader:`attribute vec3 aColor;attribute float aAlpha,aWeak,aHeat;uniform float uE,uLod,uHeatOn,uHeatMode;varying vec3 vC;varying float vA;
+    ${RAMP}
+    void main(){float ht=aHeat*uHeatOn;vec4 mv=modelViewMatrix*vec4(position,1.);float nr=${REF.toFixed(2)}/max(.05,-mv.z),need=.6+aWeak*2.2;
       float rv=mix(1.,.3+.7*smoothstep(need*.5,need,nr),uLod)*(1.+.35*clamp(nr-1.,0.,1.));
-      vC=aColor;vA=aAlpha*uE*rv;gl_Position=projectionMatrix*mv;}`,
+      vC=uHeatMode>.5?ramp(ht):aColor;vA=max(aAlpha,min(ht,1.2))*uE*mix(rv,1.,min(ht,1.));gl_Position=projectionMatrix*mv;}`,
   fragmentShader:`varying vec3 vC;varying float vA;void main(){gl_FragColor=vec4(vC,vA);}`});
 scene.add(new THREE.LineSegments(eg,edgeMat));
 
@@ -551,13 +561,15 @@ let pulseEdges=P.map((p,e)=>e).slice(0,140);
 
 /* ── camera: a soft orbit around a target, with fly-to ── */
 const C={th:-.6,ph:1.32,r:3.4,t:new THREE.Vector3()},T={th:-.6,ph:1.32,r:3.4,t:new THREE.Vector3()};
-let lastInteract=0;R.focus=-1;
+let lastInteract=0,camSoft=false,drift=false;R.focus=-1;
+const manual=()=>{camSoft=false;if(R._manual)R._manual();};
 const HOME_R=()=>innerWidth<900?3.6:2.75;
 let insL=0,insR=0,insB=0,insT=0,offCur=0,offYCur=0;
 R.setInsets=(l,r,b,t)=>{insL=l;insR=r;insB=b||0;insT=t||0;};
 function place(){const s=Math.sin(C.ph);camera.position.set(C.t.x+C.r*s*Math.sin(C.th),C.t.y+C.r*Math.cos(C.ph),C.t.z+C.r*s*Math.cos(C.th));camera.lookAt(C.t);}
-R.flyTo=(i,r)=>{T.t.set(V[i].p[0],V[i].p[1],V[i].p[2]);T.r=r||1.2;lastInteract=performance.now();};
-R.home=()=>{T.t.set(0,0,0);T.r=HOME_R();lastInteract=performance.now();};
+R.flyTo=(i,r)=>{camSoft=false;T.t.set(pos[i*3],pos[i*3+1],pos[i*3+2]);T.r=r||1.2;lastInteract=performance.now();};
+R.home=()=>{camSoft=false;T.t.set(0,0,0);T.r=HOME_R();lastInteract=performance.now();};
+R.HOME_R=HOME_R;
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.setViewOffset(w,h,-offCur,-offYCur,w,h);U.uScale.value=Math.max(.6,h/900);}
 addEventListener('resize',resize);resize();T.r=C.r=HOME_R();
 
@@ -570,6 +582,7 @@ canvas.addEventListener('pointermove',e=>{mouse={x:e.clientX,y:e.clientY};const 
   if(downAt&&Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y)>5){dragged=true;canvas.classList.add('dragging');}
   if(ptrs.size===2){const a=[...ptrs.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinch0)zoomAt(pinch0/d,(a[0].x+a[1].x)/2,(a[0].y+a[1].y)/2);pinch0=d;}
   else if(dragged){T.th-=dx*.0055;T.ph=Math.min(2.9,Math.max(.25,T.ph-dy*.0045));}
+  if(dragged||ptrs.size===2)manual();
   lastInteract=performance.now();});
 const up=e=>{ptrs.delete(e.pointerId);canvas.classList.remove('dragging');if(ptrs.size<2)pinch0=0;
   if(downAt&&!dragged&&e.type==='pointerup'){const h=pick(e.clientX,e.clientY);if(R._click)R._click(h);}downAt=null;};
@@ -582,7 +595,7 @@ function zoomAt(f,x,y){const r1=Math.min(8,Math.max(.35,T.r*f)),g=1-r1/T.r;
     const hit=camera.position.clone().addScaledVector(ray,C.r);T.t.addScaledVector(hit.sub(T.t),g);}
   else if(g<0&&r1>2.2)T.t.multiplyScalar(Math.max(0,1+g*1.6));
   T.r=r1;lastInteract=performance.now();}
-canvas.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Math.exp(e.deltaY*.0011),e.clientX,e.clientY);},{passive:false});
+canvas.addEventListener('wheel',e=>{e.preventDefault();manual();zoomAt(Math.exp(e.deltaY*.0011),e.clientX,e.clientY);},{passive:false});
 R.zoomAt=zoomAt;R.cam=()=>({r:+C.r.toFixed(3),target:+T.r.toFixed(3),t:[C.t.x,C.t.y,C.t.z].map(x=>+x.toFixed(2))});
 
 /* screen-space picking: nearest visible star, else nearest visible thread */
@@ -636,13 +649,30 @@ R.setEdgeColorMode=m=>{ec.set(m==='sphere'?ecSph:ecRole);aEC.needsUpdate=true;};
 R.setPulseEdges=list=>{pulseEdges=list.slice(0,160);};
 R.onHover=fn=>{R._hover=fn;};R.onClick=fn=>{R._click=fn;};
 R.intro=()=>U.uT.value;
+/* ── Play mode hooks ── */
+let frameFn=null,renderHook=null;
+R.three={THREE,scene,camera,renderer,U};R.pos=pos;
+R.setPositions=a=>{pos.set(a||pos0);if(a){P.forEach((p,e)=>{for(let c=0;c<3;c++){ep[e*6+c]=pos[p.a*3+c];ep[e*6+3+c]=pos[p.b*3+c];}});}else ep.set(ep0);
+  ng.attributes.position.needsUpdate=true;eg.attributes.position.needsUpdate=true;};
+R.setHeat=(nh,eh)=>{if(nh)heatN.set(nh);else heatN.fill(0);if(eh){for(let e=0;e<E;e++)heatE[e*2]=heatE[e*2+1]=eh[e];}else heatE.fill(0);
+  U.uHeatOn.value=nh||eh?1:0;aHeatN.needsUpdate=true;aHeatE.needsUpdate=true;};
+R.setColourMode=m=>{col.set(m==='spheres'?colSph:colRole);ng.getAttribute('aColor').needsUpdate=true;
+  ec.set(m==='spheres'?ecSph:ecRole);aEC.needsUpdate=true;U.uHeatMode.value=m==='heat'?1:0;};
+R.setCamTarget=(t,r)=>{camSoft=true;T.t.set(t[0],t[1],t[2]);T.r=r;};
+R.setDrift=on=>{drift=!!on;};
+R.onManualCamera=fn=>{R._manual=fn;};
+R.onFrame=fn=>{frameFn=fn;};
+R.setRenderHook=fn=>{renderHook=fn||null;};
+R.getLabelsFn=()=>labelFn;
 
 /* ── frame loop ── */
 let t0=performance.now(),last=t0,frame=0,raf=0;
 function tick(now){raf=requestAnimationFrame(tick);const dt=Math.min(.05,(now-last)/1000);last=now;frame++;
   U.uT.value=(now-t0)/1000;U.uE.value=Math.min(1,Math.max(0,(U.uT.value-1.4)/1.6));U.uO.value=Math.min(1,Math.max(0,(U.uT.value-2.8)/.8))*.85;
-  if(now-lastInteract>7000&&R.focus<0&&!ptrs.size)T.th+=dt*.035;
-  const k=1-Math.pow(.0015,dt);U.uLod.value+=(lodT-U.uLod.value)*Math.min(1,dt*3);C.th+=(T.th-C.th)*k;C.ph+=(T.ph-C.ph)*k;C.r+=(T.r-C.r)*k;C.t.lerp(T.t,k);place();
+  if(drift||(now-lastInteract>7000&&R.focus<0&&!ptrs.size))T.th+=dt*.035;
+  if(frameFn)frameFn(dt,now/1000);
+  /* pulling out eases more slowly than pushing in, so a zoom out feels like taking a breath */
+  const k=1-Math.pow(.0015,dt),kr=camSoft&&T.r>C.r?1-Math.pow(.05,dt):k;U.uLod.value+=(lodT-U.uLod.value)*Math.min(1,dt*3);C.th+=(T.th-C.th)*k;C.ph+=(T.ph-C.ph)*k;C.r+=(T.r-C.r)*kr;C.t.lerp(T.t,camSoft?kr:k);place();
   const offT=innerWidth<900?0:((insL+(innerWidth-insR))/2-innerWidth/2),offYT=insB?((insT+(innerHeight-insB))/2-innerHeight/2):0;
   if(Math.abs(offT-offCur)>.3||Math.abs(offYT-offYCur)>.3){offCur+=(offT-offCur)*k;offYCur+=(offYT-offYCur)*k;camera.setViewOffset(innerWidth,innerHeight,-offCur,-offYCur,innerWidth,innerHeight);}
   const ka=Math.min(1,dt*6);let ch=false;
@@ -654,12 +684,12 @@ function tick(now){raf=requestAnimationFrame(tick);const dt=Math.min(.05,(now-la
     const v=edgeCur[e]+(tg-edgeCur[e])*ka;if(Math.abs(v-edgeCur[e])>1e-4){ce=true;edgeCur[e]=v;ea[e*2]=ea[e*2+1]=v;}}
   if(ce)aEA.needsUpdate=true;
   for(let q=0;q<PN;q++){const e=q<pulseEdges.length*3?pulseEdges[q%pulseEdges.length]:undefined;if(e===undefined){pp[q*3]=pp[q*3+1]=pp[q*3+2]=99;continue;}
-    const p=P[e],u=((U.uT.value*.16+rnd(q+5))%1),a=V[p.a].p,b=V[p.b].p,o=edgeCur[e]>.05?1:0;
-    for(let c=0;c<3;c++)pp[q*3+c]=o?a[c]+(b[c]-a[c])*u:99;}
+    const p=P[e],u=((U.uT.value*.16+rnd(q+5))%1),o=edgeCur[e]>.05?1:0;
+    for(let c=0;c<3;c++)pp[q*3+c]=o?pos[p.a*3+c]+(pos[p.b*3+c]-pos[p.a*3+c])*u:99;}
   pg.attributes.position.needsUpdate=true;
   if(mouse&&!ptrs.size&&frame%2===0)setHover(pick(mouse.x,mouse.y));
   if(frame%2===0)drawLabels();
-  renderer.render(scene,camera);}
+  if(renderHook)renderHook(renderer,scene,camera);else renderer.render(scene,camera);}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(raf);raf=0;}else if(!raf){last=performance.now();raf=requestAnimationFrame(tick);}});
 raf=requestAnimationFrame(tick);
 })();
@@ -1208,6 +1238,198 @@ setTimeout(()=>{if(q.get('v')&&byId.has(q.get('v')))openVoice(byId.get(q.get('v'
 if(q.get('w'))setTimeout(()=>enterWord(q.get('w').split(','),!q.get('v')&&!q.get('p'),q.get('wb')||undefined),q.get('v')||q.get('p')?1200:2400);
 if(S.failed){document.body.insertAdjacentHTML('beforeend','<div class="glass" style="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:20px 24px;border-radius:16px;z-index:30;max-width:420px;font:600 14px/1.5 Manrope,sans-serif">This browser can\'t show the 3D view. Use the List button to explore every voice.</div>');}
 })();
+
+</script>
+<script>
+/* SourceView Relationships · Play mode core (pure: no DOM, no three.js)
+   Scopes, cast, timing, heat and memory, captions, density, #play= links.
+   Exposes window.PLAY_CORE in the page and module.exports under Node (tests/). */
+(function(root){
+'use strict';
+
+const SPEEDS=[0.5,1,2,4,8];
+const TARGET={story:30,book:75,testament:120,all:180};
+const AFTERGLOW={short:1.0,medium:2.5,permanent:Infinity};
+
+const nt0=D=>{const i=D.books.findIndex(b=>b.t===1||b.t==='1');return i<0?D.books.length:i;};
+const argmax=a=>{let j=-1,m=0;for(let k=0;k<a.length;k++)if(a[k]>m){m=a[k];j=k;}return j;};
+const others=(D,si)=>{const s=D.spans[si];return s[1].filter(t=>t!==s[0]);};
+
+/* ── scopes ── */
+function inScope(D,scope,si,NT0){const s=D.spans[si];
+  switch(scope.t){
+    case 'all':return true;
+    case 'ot':return s[2]<NT0;
+    case 'nt':return s[2]>=NT0;
+    case 'book':return s[2]===scope.b;
+    case 'story':return !!D.spanStory&&D.spanStory[si]===scope.s;
+    case 'voice':return s[0]===scope.v||s[1].includes(scope.v);
+    case 'pair':return (s[0]===scope.v&&s[1].includes(scope.w))||(s[0]===scope.w&&s[1].includes(scope.v));
+    default:return false;}}
+function passes(D,si,filter){if(!filter)return true;const s=D.spans[si];
+  let ok=!!filter.okV[s[0]];if(!ok)for(const t of s[1])if(filter.okV[t]){ok=true;break;}
+  if(ok&&filter.sph&&filter.sph.size)ok=filter.sph.has(speechSphere(D,si));
+  return ok;}
+function scopeSpans(D,scope,filter){const NT0=nt0(D),out=[];
+  for(let si=0;si<D.spans.length;si++)if(inScope(D,scope,si,NT0)&&passes(D,si,filter))out.push(si);
+  return Int32Array.from(out);}
+function castOf(D,idx){const s=new Set();for(const si of idx){const sp=D.spans[si];if(sp[0]>=0)s.add(sp[0]);for(const t of sp[1])s.add(t);}
+  return Int32Array.from([...s].sort((a,b)=>a-b));}
+function scopeTitle(D,scope){switch(scope.t){
+  case 'all':return 'Whole Bible';case 'ot':return 'Old Testament';case 'nt':return 'New Testament';
+  case 'book':return D.books[scope.b].n;case 'story':return D.stories[scope.s].t;
+  case 'voice':return D.voices[scope.v].n;case 'pair':return `${D.voices[scope.v].n} ⇄ ${D.voices[scope.w].n}`;}return '';}
+function scopeKind(scope){return scope.t==='all'?'all':scope.t==='ot'||scope.t==='nt'?'testament':scope.t==='story'?'story':'book';}
+
+/* ── timing ── */
+const baseDuration=w=>Math.min(2.2,Math.max(0.35,0.35+0.12*Math.sqrt(w)));
+function baseStarts(D,idx){const out=new Float64Array(idx.length+1);
+  for(let k=0;k<idx.length;k++)out[k+1]=out[k]+baseDuration(D.spans[idx[k]][4]);return out;}
+const defaultFactor=(total,kind)=>Math.max(1,total/TARGET[kind]);
+
+/* ── spheres: the speech's own counts, else its pair's, else its speaker's ── */
+let pairCache=null,pairCacheD=null;
+function pairOf(D){if(pairCacheD!==D){pairCacheD=D;pairCache=new Map();D.pairs.forEach((p,e)=>{pairCache.set(p.a+'-'+p.b,e);pairCache.set(p.b+'-'+p.a,e);});}return pairCache;}
+function speechSphere(D,si){const s=D.spans[si];
+  if(s.length>7&&s[7])return argmax(s[7]);
+  const o=others(D,si);if(o.length){const e=pairOf(D).get(s[0]+'-'+o[0]);if(e!==undefined){const j=argmax(D.pairs[e].sph);if(j>=0)return j;}}
+  return s[0]>=0?argmax(D.voices[s[0]].sph):-1;}
+
+/* ── captions ── */
+function caption(D,si,level){const out={who:'',ref:'',ex:''};if(!level)return out;const s=D.spans[si],V=D.voices,o=others(D,si);
+  const spk=s[0]>=0?V[s[0]].n:'Someone';
+  out.who=o.length?`${spk} → ${o.slice(0,2).map(t=>V[t].n).join(', ')}${o.length>2?' +'+(o.length-2):''}`:`${spk} · to no one named`;
+  if(level>=2)out.ref=`${D.books[s[2]].n} ${s[3]}`;
+  if(level>=3)out.ex=s[6]||'';
+  return out;}
+
+/* ── the transport's density bar and ticks ── */
+function density(D,idx,bins){const count=new Uint16Array(bins),acc=Array.from({length:bins},()=>new Float64Array(7)),n=idx.length;
+  for(let k=0;k<n;k++){const b=Math.min(bins-1,Math.floor(k*bins/n)),s=D.spans[idx[k]];count[b]++;
+    if(s.length>7&&s[7])for(let j=0;j<7;j++)acc[b][j]+=s[7][j];else{const j=speechSphere(D,idx[k]);if(j>=0)acc[b][j]+=1;}}
+  return {count,sph:Int8Array.from(acc.map(argmax))};}
+function ticks(D,idx){const out=[];if(!idx.length)return out;const b0=D.spans[idx[0]][2];let multi=false;
+  for(const si of idx)if(D.spans[si][2]!==b0){multi=true;break;}
+  let last=null;for(let k=0;k<idx.length;k++){const s=D.spans[idx[k]],key=multi?s[2]:parseInt(s[3],10);
+    if(key!==last){out.push({k,label:multi?D.books[s[2]].n:String(key)});last=key;}}
+  return out;}
+
+/* ── links: #play=all|ot|nt|book:GEN|story:S001|voice:<id>|pair:<id>.<id>&s=&g=&cap=&at= ── */
+function snapSpeed(x){if(!(x>0))return 1;let best=1,bd=Infinity;for(const s of SPEEDS){const d=Math.abs(Math.log2(x)-Math.log2(s));if(d<bd-1e-9){bd=d;best=s;}}return best;}
+function parseScope(D,str){if(str==='all'||str==='ot'||str==='nt')return {t:str};
+  const m=/^(book|story|voice|pair):(.+)$/.exec(str||'');if(!m)return null;const [,t,v]=m;
+  const vid=id=>D.voices.findIndex(x=>String(x.id)===id);
+  if(t==='book'){const b=D.books.findIndex(x=>x.u===v.toUpperCase());return b<0?null:{t,b};}
+  if(t==='story'){const s=(D.stories||[]).findIndex(x=>x.id===v);return s<0?null:{t,s};}
+  if(t==='voice'){const i=vid(v);return i<0?null:{t,v:i};}
+  const [a,b]=v.split('.'),i=vid(a),j=vid(b||'');return i<0||j<0?null:{t,v:i,w:j};}
+function parsePlayHash(D,hashStr){const q=new URLSearchParams(String(hashStr||'').replace(/^#/,''));if(!q.has('play'))return null;
+  const scope=parseScope(D,q.get('play'));if(!scope)return null;
+  const num=(k,d)=>{const x=parseFloat(q.get(k));return Number.isFinite(x)?x:d;};
+  return {scope,s:snapSpeed(num('s',1)),g:num('g',0)?1:0,cap:Math.max(0,Math.min(3,Math.round(num('cap',3)))),at:Math.max(0,Math.floor(num('at',0)))};}
+function playHash(D,scope,opts){const o=opts||{};let p;
+  switch(scope.t){case 'book':p='book:'+D.books[scope.b].u;break;case 'story':p='story:'+D.stories[scope.s].id;break;
+    case 'voice':p='voice:'+D.voices[scope.v].id;break;case 'pair':p='pair:'+D.voices[scope.v].id+'.'+D.voices[scope.w].id;break;default:p=scope.t;}
+  let h='play='+p;if(o.s&&o.s!==1)h+='&s='+o.s;if(o.g)h+='&g=1';if(o.cap!==undefined&&o.cap!==3)h+='&cap='+o.cap;if(o.at)h+='&at='+o.at;
+  return h;}
+
+/* ── heat and memory: a strike sets heat to 1; heat decays (time constant tau, screen seconds) toward a
+   memory floor that grows with how often a star or thread has fired. maxCount is taken over the whole
+   scope, so floors never shift mid-run. ── */
+function createMemory(D,idx){const N=D.voices.length,E=D.pairs.length,PO=pairOf(D);
+  const hits=si=>{const s=D.spans[si],to=others(D,si),edges=[];
+    for(const t of to){const e=PO.get(s[0]+'-'+t);if(e!==undefined&&!edges.includes(e))edges.push(e);}return {from:s[0],to,edges};};
+  const nc=new Uint32Array(N),ec=new Uint32Array(E);let maxNode=0,maxEdge=0;
+  for(const si of idx){const h=hits(si);if(h.from>=0)nc[h.from]++;for(const t of h.to)nc[t]++;for(const e of h.edges)ec[e]++;}
+  for(const x of nc)if(x>maxNode)maxNode=x;for(const x of ec)if(x>maxEdge)maxEdge=x;
+  const nCount=new Uint32Array(N),eCount=new Uint32Array(E),nh=new Float32Array(N),eh=new Float32Array(E);
+  const M={maxNode,maxEdge,nodeHeat:new Float32Array(N),edgeHeat:new Float32Array(E),fired:new Uint8Array(N)};
+  const floor=(c,max)=>c>0?0.12+0.28*Math.log1p(c)/Math.log1p(Math.max(1,max)):0;
+  function count(k){const h=hits(idx[k]);if(h.from>=0){nCount[h.from]++;M.fired[h.from]=1;}
+    for(const t of h.to){nCount[t]++;M.fired[t]=1;}for(const e of h.edges)eCount[e]++;return h;}
+  M.fire=k=>{const h=count(k);if(h.from>=0)nh[h.from]=1;for(const t of h.to)nh[t]=1;for(const e of h.edges)eh[e]=1;
+    M.nodeHeat.set(nh);M.edgeHeat.set(eh);return {from:h.from,to:h.to,edges:h.edges,ripple:h.to.length===0};};
+  M.step=(dt,tau,paused,tNow)=>{const decay=!paused&&Number.isFinite(tau),a=decay?Math.exp(-dt/tau):1,
+      breath=paused?1+0.1*Math.sin(2*Math.PI*0.25*tNow):1;
+    for(let i=0;i<N;i++){if(!nCount[i]){M.nodeHeat[i]=nh[i];continue;}const f=floor(nCount[i],maxNode);if(decay)nh[i]=f+(nh[i]-f)*a;M.nodeHeat[i]=nh[i]*breath;}
+    for(let e=0;e<E;e++){if(!eCount[e]){M.edgeHeat[e]=eh[e];continue;}const f=floor(eCount[e],maxEdge);if(decay)eh[e]=f+(eh[e]-f)*a;M.edgeHeat[e]=eh[e]*breath;}};
+  M.scrubTo=k=>{nCount.fill(0);eCount.fill(0);M.fired.fill(0);for(let j=0;j<Math.min(k,idx.length);j++)count(j);
+    for(let i=0;i<N;i++)nh[i]=floor(nCount[i],maxNode);for(let e=0;e<E;e++)eh[e]=floor(eCount[e],maxEdge);
+    M.nodeHeat.set(nh);M.edgeHeat.set(eh);};
+  M.count=i=>nCount[i];
+  return M;}
+
+const API={SPEEDS,TARGET,AFTERGLOW,createMemory,scopeSpans,castOf,scopeTitle,scopeKind,baseDuration,baseStarts,defaultFactor,
+  speechSphere,others,caption,density,ticks,parsePlayHash,playHash};
+if(typeof module==='object'&&module.exports)module.exports=API;else root.PLAY_CORE=API;
+})(typeof window!=='undefined'?window:globalThis);
+
+</script>
+<script>
+/* SourceView Relationships · Play mode director (pure: no DOM, no three.js)
+   createDirector: frames whoever is talking, with hysteresis so the camera never twitches.
+   gatherLayout: a compact, deterministic arrangement of one scope's cast ("Gather the cast").
+   Exposes window.PLAY_DIRECTOR in the page and module.exports under Node (tests/). */
+(function(root){
+'use strict';
+
+function createDirector(o){
+  const half=Math.tan((o.fov||42)*Math.PI/360),margin=o.margin||1.35,hold=o.hold??1.2,inner=o.inner||0.7,change=o.change||0.35;
+  let cur=null,last=-Infinity;
+  const maxR=()=>typeof o.maxR==='function'?o.maxR():o.maxR;
+  function frame(points){let W=0;const c=[0,0,0];
+    for(const q of points){W+=q.w;for(let a=0;a<3;a++)c[a]+=q.p[a]*q.w;}
+    if(W<=0)return null;for(let a=0;a<3;a++)c[a]/=W;
+    let v=0;for(const q of points){const dx=q.p[0]-c[0],dy=q.p[1]-c[1],dz=q.p[2]-c[2];v+=q.w*(dx*dx+dy*dy+dz*dz);}
+    const spread=Math.max(0.08,Math.sqrt(v/W));
+    return {t:c,r:Math.min(maxR(),Math.max(o.minR,spread*margin/half))};}
+  return {
+    update(points,tNow){const need=frame(points);if(!need)return cur?{t:cur.t,r:cur.r,changed:false}:{t:[0,0,0],r:maxR(),changed:false};
+      if(!cur){cur=need;last=tNow;return {t:cur.t,r:cur.r,changed:true};}
+      let go=false;
+      if(tNow-last>=hold){const lim=inner*cur.r*half;
+        for(const q of points){if(q.w<1)continue;const dx=q.p[0]-cur.t[0],dy=q.p[1]-cur.t[1],dz=q.p[2]-cur.t[2];
+          if(dx*dx+dy*dy+dz*dz>lim*lim){go=true;break;}}
+        if(!go&&Math.abs(need.r-cur.r)/cur.r>change)go=true;}
+      if(go){cur=need;last=tNow;}
+      return {t:cur.t,r:cur.r,changed:go};},
+    reset(){cur=null;last=-Infinity;}};}
+
+/* Gather: seed from the real positions shrunk toward the cast centroid (so God stays "above" if God was
+   above), relax with repulsion plus springs along the cast's own threads, then centre on the real
+   centroid and scale to a compact radius. Deterministic: no randomness. */
+function gatherLayout(D,cast,edges,iters=400){const n=cast.length,L=new Float32Array(n*3);if(!n)return L;
+  const c=[0,0,0];for(const i of cast)for(let a=0;a<3;a++)c[a]+=D.voices[i].p[a]/n;
+  if(n===1){L.set(D.voices[cast[0]].p);return L;}
+  const P=new Float64Array(n*3),slot=new Map();
+  cast.forEach((i,k)=>{slot.set(i,k);for(let a=0;a<3;a++)P[k*3+a]=c[a]+0.35*(D.voices[i].p[a]-c[a]);});
+  const springs=[];for(const e of edges){const p=D.pairs[e],x=slot.get(p.a),y=slot.get(p.b);if(x!==undefined&&y!==undefined&&x!==y)springs.push(x,y);}
+  const F=new Float64Array(n*3),REST=0.12,KR=0.0006,KS=0.08;
+  for(let it=0;it<iters;it++){F.fill(0);const cool=0.6*(1-it/iters)+0.05;
+    for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){let dx=P[i*3]-P[j*3],dy=P[i*3+1]-P[j*3+1],dz=P[i*3+2]-P[j*3+2];
+      const d2=dx*dx+dy*dy+dz*dz+1e-4,f=KR/d2/Math.sqrt(d2);dx*=f;dy*=f;dz*=f;
+      F[i*3]+=dx;F[i*3+1]+=dy;F[i*3+2]+=dz;F[j*3]-=dx;F[j*3+1]-=dy;F[j*3+2]-=dz;}
+    for(let s=0;s<springs.length;s+=2){const i=springs[s],j=springs[s+1];
+      const dx=P[j*3]-P[i*3],dy=P[j*3+1]-P[i*3+1],dz=P[j*3+2]-P[i*3+2],d=Math.sqrt(dx*dx+dy*dy+dz*dz)+1e-6,f=KS*(d-REST)/d;
+      F[i*3]+=dx*f;F[i*3+1]+=dy*f;F[i*3+2]+=dz*f;F[j*3]-=dx*f;F[j*3+1]-=dy*f;F[j*3+2]-=dz*f;}
+    for(let k=0;k<n*3;k++){const step=Math.max(-0.05,Math.min(0.05,F[k]));P[k]+=step*cool;}}
+  const m=[0,0,0];for(let k=0;k<n;k++)for(let a=0;a<3;a++)m[a]+=P[k*3+a]/n;
+  let max=0;for(let k=0;k<n;k++)max=Math.max(max,Math.hypot(P[k*3]-m[0],P[k*3+1]-m[1],P[k*3+2]-m[2]));
+  const s=max>1e-9?Math.min(0.9,0.25+0.03*Math.sqrt(n))/max:1;
+  for(let k=0;k<n;k++)for(let a=0;a<3;a++)L[k*3+a]=c[a]+(P[k*3+a]-m[a])*s;
+  return L;}
+
+const API={createDirector,gatherLayout};
+if(typeof module==='object'&&module.exports)module.exports=API;else root.PLAY_DIRECTOR=API;
+})(typeof window!=='undefined'?window:globalThis);
+
+</script>
+<script>
+/* SourceView Relationships · Play mode effects (bolts, rings, ripples, bloom). Filled in by Task 7. */
+
+</script>
+<script>
+/* SourceView Relationships · Play mode interface (cinema mode, transport, picker, cog). Filled in by Task 9. */
 
 </script>
 </body>
