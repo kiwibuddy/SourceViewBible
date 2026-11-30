@@ -7,7 +7,8 @@ mkdir -p dist
 python3 -c "p='index.html';s=open(p).read();open('dist/index.html','w').write(s.replace('<meta charset=\"utf-8\">','<meta charset=\"utf-8\">\n<meta name=\"robots\" content=\"noindex, nofollow\">',1))"
 cp words.js dist/words.js
 cp runs.js dist/runs.js
-mkdir -p dist/music && cp music/*.mp3 dist/music/
+./tools/fetch_music.sh >/dev/null   # library tracks (kept out of git)
+mkdir -p dist/music/library && cp music/*.mp3 dist/music/ && cp music/library/*.mp3 dist/music/library/
 printf '{"cleanUrls":true,"headers":[{"source":"/(.*)","headers":[{"key":"X-Robots-Tag","value":"noindex, nofollow"}]}]}\n' > dist/vercel.json
 printf ".env*\n.vercel\n" > dist/.vercelignore
 cd dist && vercel deploy --prod --yes

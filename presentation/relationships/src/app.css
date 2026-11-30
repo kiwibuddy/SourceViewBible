@@ -467,3 +467,5 @@ body.cinema.idle{cursor:none}
 #cine-cogp .seg button:disabled{opacity:.35;cursor:not-allowed}
 #cine-cogp .cg-note{font:600 12px var(--sans);color:var(--god)}
 #cine-cogp .cg-note:empty{display:none}
+#cine-cogp .cg-now{margin-top:6px;font:600 11px/1.4 var(--sans);color:var(--ink-3)}
+#cine-cogp .cg-now:empty{display:none}

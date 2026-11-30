@@ -263,8 +263,8 @@ const cogp=$('#cine-cogp');
 const gatherOK=()=>S&&S.kind!=='all'&&S.kind!=='testament';
 function renderCog(){if(!S)return;cogp.innerHTML=COG.map(([k,label,opts])=>{const cur=k==='speed'?S.speed:SET[k];
   return `<div class="cg"><h6>${label}</h6><div class="seg">${opts.map(([v,t])=>{const dis=k==='arr'&&v==='gather'&&!gatherOK();
-    return `<button data-cg="${k}" data-v="${v}" class="${String(v)===String(cur)?'on':''}"${dis?' disabled title="The cast here is the whole map"':''}>${t}</button>`;}).join('')}</div></div>`;}).join('')+
-  `<div class="cg-note" id="cg-note"></div>`;}
+    return `<button data-cg="${k}" data-v="${v}" class="${String(v)===String(cur)?'on':''}"${dis?' disabled title="The cast here is the whole map"':''}>${t}</button>`;}).join('')}</div>${k==='music'?'<div class="cg-now" id="cg-now"></div>':''}</div>`;}).join('')+
+  `<div class="cg-note" id="cg-note"></div>`;if(window.nowPlaying)nowPlaying();}
 function setOpt(k,v){if(!S)return;
   if(k==='speed'){S.speed=+v;}
   else if(k==='cap'){SET.cap=+v;S.capKey='';}
@@ -339,12 +339,15 @@ function fadeTo(vol,ms,then){if(!audio)return;clearInterval(fadeT);const v0=audi
   fadeT=setInterval(()=>{const x=Math.min(1,(performance.now()-t0)/ms);try{audio.volume=Math.max(0,Math.min(1,v0+(vol-v0)*x));}catch(e){}
     if(x>=1){clearInterval(fadeT);if(then)then();}},40);}
 function trackSrc(tr){return new URL(tr.file,location.href).href;}
+/* the credit for whatever is playing, under the cog's Music row (Creative Commons tracks need it shown) */
+window.nowPlaying=()=>{const el=document.getElementById('cg-now');if(!el)return;const pl=S&&S.playlist,tr=pl&&pl.length?pl[S.trackI%pl.length]:null;
+  el.textContent=tr&&audio&&!audio.paused?`♪ ${tr.title} · ${tr.credit}`:'';};
 function musicPlay(s){const pl=s&&s.playlist;if(!pl||!pl.length){musicStop();return;}const tr=pl[s.trackI%pl.length];
   if(!audio){audio=new Audio();audio.preload='auto';
     audio.addEventListener('ended',()=>{if(S&&S.playlist&&S.playlist.length){S.trackI++;audio.currentTime=0;musicPlay(S);}});}
   if(audio.src!==trackSrc(tr)){audio.src=trackSrc(tr);}
   if(audio.paused){try{audio.volume=0;}catch(e){}}
-  const pr=audio.play();if(pr&&pr.then)pr.then(()=>fadeTo(.7,1500)).catch(()=>{});}
+  const pr=audio.play();if(pr&&pr.then)pr.then(()=>{fadeTo(.7,1500);nowPlaying();}).catch(()=>{});}
 function musicPause(now){if(!audio||audio.paused)return;if(now){clearInterval(fadeT);audio.pause();}else fadeTo(0,700,()=>audio.pause());}
 function musicStop(){if(audio&&!audio.paused)fadeTo(0,900,()=>audio.pause());}
 function musicChoose(s,keep){if(!MU)return;const pl=MU.playlist(MU.TRACKS,SET.music,MU.genreOf(D,s.scope,s.idx),keep?0:runN++);
@@ -352,6 +355,8 @@ function musicChoose(s,keep){if(!MU)return;const pl=MU.playlist(MU.TRACKS,SET.mu
   const cur=audio&&!audio.paused?pl.findIndex(x=>trackSrc(x)===audio.src):-1;
   s.playlist=pl;s.trackI=cur>=0?cur:0;if(!pl.length){musicStop();return;}
   if(!s.paused&&cur<0){if(audio&&!audio.paused)fadeTo(0,600,()=>{audio.pause();audio.currentTime=0;musicPlay(s);});else{if(audio)audio.currentTime=0;musicPlay(s);}}}
+/* About panel: the soundtrack's credits */
+if(MU){const ab=document.getElementById('about-body');if(ab)ab.insertAdjacentHTML('beforeend',`<h3>Play soundtrack</h3><p>Music in Play mode is chosen by the kind of writing you play. ${MU.TRACKS.map(x=>`“${x.title}”: ${x.credit==='Original score for SourceView'?'original score for SourceView (royalty-free, generated with vidIQ)':x.credit.replace('CC BY 4.0','licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">Creative Commons: By Attribution 4.0</a>')}`).join('. ')}.</p>`);}
 window.PLAY_HOOKS.push({
   start:(s,opts)=>musicChoose(s,!!opts.restart),
   pause:(s,p)=>{if(p)musicPause(document.hidden);else musicPlay(s);},

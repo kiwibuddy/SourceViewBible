@@ -6,8 +6,21 @@
 (function(root){
 'use strict';
 
+/* Covenant is an original score generated for SourceView with vidIQ (royalty-free). The rest are by Kevin MacLeod
+   (incompetech.com), licensed under Creative Commons: By Attribution 4.0 (creativecommons.org/licenses/by/4.0);
+   tools/fetch_music.sh downloads them into music/library/ (kept out of git). */
+const KM='Kevin MacLeod (incompetech.com), CC BY 4.0';
 const TRACKS=[
-  {id:'covenant',title:'Covenant',file:'music/covenant.mp3',genres:['epic','law','history','apocalyptic']},
+  {id:'covenant',title:'Covenant',file:'music/covenant.mp3',genres:['epic','law','history','apocalyptic'],credit:'Original score for SourceView'},
+  {id:'five-armies',title:'Five Armies',file:'music/library/five-armies.mp3',genres:['epic','history','apocalyptic'],credit:KM},
+  {id:'heroic-age',title:'Heroic Age',file:'music/library/heroic-age.mp3',genres:['epic','history','acts'],credit:KM},
+  {id:'majestic-hills',title:'Majestic Hills',file:'music/library/majestic-hills.mp3',genres:['epic','law','prophets'],credit:KM},
+  {id:'clash-defiant',title:'Clash Defiant',file:'music/library/clash-defiant.mp3',genres:['epic','apocalyptic'],credit:KM},
+  {id:'long-road-ahead',title:'Long Road Ahead',file:'music/library/long-road-ahead.mp3',genres:['law','gospels','acts'],credit:KM},
+  {id:'ancient-rite',title:'Ancient Rite',file:'music/library/ancient-rite.mp3',genres:['law','prophets'],credit:KM},
+  {id:'lost-time',title:'Lost Time',file:'music/library/lost-time.mp3',genres:['prophets','wisdom'],credit:KM},
+  {id:'eternal-hope',title:'Eternal Hope',file:'music/library/eternal-hope.mp3',genres:['gospels','letters','wisdom'],credit:KM},
+  {id:'meditation-impromptu-02',title:'Meditation Impromptu 02',file:'music/library/meditation-impromptu-02.mp3',genres:['wisdom','letters'],credit:KM},
 ];
 
 /* canonical book index → kind of writing (Genesis = 0 … Revelation = 65) */

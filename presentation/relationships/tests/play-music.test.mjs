@@ -51,3 +51,18 @@ test('playlist: auto rotates its start between runs; a chosen track plays alone;
   assert.deepEqual(M.playlist(T, 'off', 'epic', 0), []);
   assert.deepEqual(M.playlist(T, 'missing', 'epic', 0).map((t) => t.id), ['a', 'c']); // an unknown choice falls back to auto
 });
+
+test('the library: every kind of writing has at least two tracks to rotate', () => {
+  for (const g of ['epic', 'law', 'history', 'wisdom', 'prophets', 'gospels', 'acts', 'letters', 'apocalyptic']) {
+    assert.ok(M.TRACKS.filter((t) => t.genres.includes(g)).length >= 2, g);
+  }
+  assert.equal(M.TRACKS.length, 10);
+});
+
+test('the library: every track names its file and a credit; licensed ones say so', () => {
+  for (const t of M.TRACKS) {
+    assert.match(t.file, /^music\/.+\.mp3$/);
+    assert.ok(t.credit && t.credit.length > 5, t.id);
+  }
+  for (const t of M.TRACKS.filter((t) => t.file.startsWith('music/library/'))) assert.match(t.credit, /Kevin MacLeod.*CC BY 4\.0/);
+});
