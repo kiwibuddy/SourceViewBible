@@ -431,14 +431,17 @@ function sphBar(sph){const t=sph.reduce((a,b)=>a+b,0);if(!t)return '<div class="
 /* ── voice panel ── */
 function openVoice(i,fly=true){const v=V[i],c=RC[v.r];openState={t:'v',i};focus(i,fly);
   const eras=v.era.length?(v.era.length>1?`${EV[v.era[0]].label} – ${EV[v.era[v.era.length-1]].label}`:EV[v.era[0]].label):'';
-  const tags=[G1[v.g],...v.nat,...v.voc.map(x=>D.vocations[x]),eras,v.books.length?`Speaks in ${v.books.length} book${v.books.length>1?'s':''}`:''].filter(Boolean);
+  const tags=[G1[v.g],...v.nat,...v.voc.map(x=>D.vocations[x]),eras].filter(Boolean);
+  /* every book they speak in, by name and in Bible order (a voice that never speaks: the books where they're spoken to) */
+  const heardIn=v.books.length?[]:[...vBooks[i]].sort((x,y)=>x-y),bl=v.books.length?v.books:heardIn.map(b=>[b,0]);
+  const booksHTML=bl.length?`<div class="vbooks"><b>${v.books.length?'Speaks in':'Spoken to in'} ${bl.length} book${bl.length>1?'s':''}</b>${bl.map(([b,w])=>`<span${w?` title="${fmt(w)} words"`:''}>${esc(B[b].n)}</span>`).join(' <i>·</i> ')}</div>`:'';
   const partners=adj[i].slice().sort((a,b)=>pw(b)-pw(a)),top=partners.slice(0,12),mx=Math.max(1,...top.map(pw));
   const plist=top.map(e=>{const j=other(e,i),p=P[e],out=p.a===i?p.ab:p.ba,inn=p.a===i?p.ba:p.ab;
     return `<button class="pr" data-pair="${e}"><span class="nm" style="color:${RC[V[j].r]}"><i></i><span style="color:#EEF3EF">${esc(V[j].n)}</span></span><span class="ct">${out}→ ←${inn}</span>
       <span class="bars"><span style="width:${out/mx*100}%;background:${c}"></span><span style="width:${inn/mx*100}%;background:${RC[V[j].r]};opacity:.6"></span></span></button>`;}).join('');
   const devs=(v.dev||[]).map(d=>D.devotions[d]).filter((d,k,a)=>a.findIndex(x=>x.id===d.id)===k).slice(0,8),dk=devs.length?vlist(devList(devs)):'';
   const html=`<div class="p-kicker" style="--c:${c}"><i></i>${R1[v.r]}${v.rank?` · #${v.rank} by words`:''}</div>
-    <h2 class="p-name${v.n.length>22?' sm':''}">${esc(v.n)}</h2><div class="tags">${tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>
+    <h2 class="p-name${v.n.length>22?' sm':''}">${esc(v.n)}</h2><div class="tags">${tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>${booksHTML}
     ${statHTML([[v.w,'words spoken'],[v.sp,'speeches'],[v.heard,'times spoken to'],[adj[i].length,'conversation partners']])}
     ${WD?wordSectionVoice(i):''}
     ${v.ins.length?`<div class="ins${WD?' sec':''}" style="--c:${c}">${v.ins.map(t=>`<div class="in">${esc(t)}</div>`).join('')}</div>`:''}

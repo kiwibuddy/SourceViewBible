@@ -3,7 +3,8 @@
 
 Sources (all local): the unified SourceView database, its metadata exports
 (actants, spans, lookups) and the 416 sphere passages linked to speech spans.
-Run tools/layout.mjs afterwards to add 3D positions.
+Each spans row: [speaker, [listeners], book, "c:v", words, role, excerpt, sphere word counts (7, in SPHERES order)].
+Run tools/layout.mjs afterwards to add 3D positions (this script writes rel.json without them).
 
     python3 tools/build_data.py [--db PATH] [--meta DIR]
 """
@@ -124,7 +125,7 @@ def main():
             if x["sphere"] in SPHERES:
                 sph[SPHERES.index(x["sphere"])] = x["word_count"]
         S.append([spk[0] if spk else -1, aud, b, s["reference"], s["word_count"], role_code.get(s["role"], 3),
-                  excerpt.get(s["id"], ""), s["id"]])
+                  excerpt.get(s["id"], ""), s["id"], sph])
         for v in spk:
             o = V[v]
             o["w"] += s["word_count"]; o["sp"] += 1; o["books"][b] += s["word_count"]; o["roles"][s["role"]] += 1
@@ -238,7 +239,7 @@ def main():
         "meta": {"voices": len(V), "speakers": len(speakers), "pairs": len(out_pairs), "speeches": len(S),
                  "words": con.execute("select count(*) from words").fetchone()[0], "source": "SourceView unified database v1.1.0"},
         "books": books, "spheres": SPHERES, "vocations": vocations, "eras": [{"k": e["k"], "label": e["label"]} for e in eras],
-        "voices": out_voices, "pairs": out_pairs, "spans": [s[:7] for s in S], "devotions": devs,
+        "voices": out_voices, "pairs": out_pairs, "spans": [s[:7] + [s[8]] for s in S], "devotions": devs,
     }
     (HERE / "data").mkdir(exist_ok=True)
     (HERE / "data/rel.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
