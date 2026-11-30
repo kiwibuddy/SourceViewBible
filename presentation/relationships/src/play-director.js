@@ -6,14 +6,14 @@
 'use strict';
 
 function createDirector(o){
-  const half=Math.tan((o.fov||42)*Math.PI/360),margin=o.margin||1.35,hold=o.hold??1.2,inner=o.inner||0.7,change=o.change||0.35;
+  const half=Math.tan((o.fov||42)*Math.PI/360),margin=o.margin||1.35,minSpread=o.minSpread||.08,hold=o.hold??1.2,inner=o.inner||0.7,change=o.change||0.35;
   let cur=null,last=-Infinity;
   const maxR=()=>typeof o.maxR==='function'?o.maxR():o.maxR;
   function frame(points){let W=0;const c=[0,0,0];
     for(const q of points){W+=q.w;for(let a=0;a<3;a++)c[a]+=q.p[a]*q.w;}
     if(W<=0)return null;for(let a=0;a<3;a++)c[a]/=W;
     let v=0;for(const q of points){const dx=q.p[0]-c[0],dy=q.p[1]-c[1],dz=q.p[2]-c[2];v+=q.w*(dx*dx+dy*dy+dz*dz);}
-    const spread=Math.max(0.08,Math.sqrt(v/W));
+    const spread=Math.max(minSpread,Math.sqrt(v/W));
     return {t:c,r:Math.min(maxR(),Math.max(o.minR,spread*margin/half))};}
   return {
     update(points,tNow){const need=frame(points);if(!need)return cur?{t:cur.t,r:cur.r,changed:false}:{t:[0,0,0],r:maxR(),changed:false};
@@ -53,6 +53,16 @@ function gatherLayout(D,cast,edges,iters=400){const n=cast.length,L=new Float32A
   for(let k=0;k<n;k++)for(let a=0;a<3;a++)L[k*3+a]=c[a]+(P[k*3+a]-m[a])*s;
   return L;}
 
-const API={createDirector,gatherLayout};
+/* Camera azimuth that sees the exchange a→b side-on (its horizontal direction across the screen),
+   choosing the side nearest the current angle and turning at most 1.1 rad at a time. A near-vertical
+   exchange has no side to prefer, so the angle stays. Matches scene.js: camera = t + r·(sinφ sinθ, cosφ, sinφ cosθ). */
+function broadsideTheta(a,b,cur){const dx=b[0]-a[0],dz=b[2]-a[2],dy=b[1]-a[1],h=Math.hypot(dx,dz);
+  if(h<1e-9||h<.05*Math.hypot(dx,dy,dz))return cur;
+  const th0=Math.atan2(-dz,dx),k=Math.round((cur-th0)/Math.PI),th=th0+k*Math.PI,d=th-cur;
+  return cur+Math.max(-1.1,Math.min(1.1,d));}
+/* A slow push-in across a speech (8% closer by its end); none when speeches come 4 or more a second. */
+function dolly(elapsed,dur,rate){if(rate>=4)return 1;const x=Math.max(0,Math.min(1,elapsed/Math.max(.001,dur)));return 1-.08*x*x*(3-2*x);}
+
+const API={createDirector,gatherLayout,broadsideTheta,dolly};
 if(typeof module==='object'&&module.exports)module.exports=API;else root.PLAY_DIRECTOR=API;
 })(typeof window!=='undefined'?window:globalThis);

@@ -90,7 +90,7 @@ let pulseEdges=P.map((p,e)=>e).slice(0,140);
 
 /* ── camera: a soft orbit around a target, with fly-to ── */
 const C={th:-.6,ph:1.32,r:3.4,t:new THREE.Vector3()},T={th:-.6,ph:1.32,r:3.4,t:new THREE.Vector3()};
-let lastInteract=0,camSoft=false,drift=false;R.focus=-1;
+let lastInteract=0,camSoft=false,drift=0;R.focus=-1;
 const manual=()=>{camSoft=false;if(R._manual)R._manual();};
 const HOME_R=()=>innerWidth<900?3.6:2.75;
 let insL=0,insR=0,insB=0,insT=0,offCur=0,offYCur=0;
@@ -190,7 +190,9 @@ R.setHeat=(nh,eh)=>{if(nh)heatN.set(nh);else heatN.fill(0);if(eh){for(let e=0;e<
 R.setColourMode=m=>{col.set(m==='spheres'?colSph:colRole);ng.getAttribute('aColor').needsUpdate=true;
   ec.set(m==='spheres'?ecSph:ecRole);aEC.needsUpdate=true;U.uHeatMode.value=m==='heat'?1:0;};
 R.setCamTarget=(t,r)=>{camSoft=true;T.t.set(t[0],t[1],t[2]);T.r=r;};
-R.setDrift=on=>{drift=!!on;};
+R.setDrift=(on,speed)=>{drift=on?(speed||.035):0;};
+R.getOrbit=()=>({th:T.th,ph:T.ph});
+R.setOrbit=(th,ph)=>{if(th!=null)T.th=th;if(ph!=null)T.ph=Math.min(2.6,Math.max(.45,ph));};
 R.onManualCamera=fn=>{R._manual=fn;};
 R.onFrame=fn=>{frameFn=fn;};
 R.setRenderHook=fn=>{renderHook=fn||null;};
@@ -200,10 +202,11 @@ R.getLabelsFn=()=>labelFn;
 let t0=performance.now(),last=t0,frame=0,raf=0;
 function tick(now){raf=requestAnimationFrame(tick);const dt=Math.min(.05,(now-last)/1000);last=now;frame++;
   U.uT.value=(now-t0)/1000;U.uE.value=Math.min(1,Math.max(0,(U.uT.value-1.4)/1.6));U.uO.value=Math.min(1,Math.max(0,(U.uT.value-2.8)/.8))*.85;
-  if(drift||(now-lastInteract>7000&&R.focus<0&&!ptrs.size))T.th+=dt*.035;
+  if(drift)T.th+=dt*drift;else if(now-lastInteract>7000&&R.focus<0&&!ptrs.size)T.th+=dt*.035;
   if(frameFn)frameFn(dt,now/1000);
   /* pulling out eases more slowly than pushing in, so a zoom out feels like taking a breath */
-  const k=1-Math.pow(.0015,dt),kr=camSoft&&T.r>C.r?1-Math.pow(.05,dt):k;U.uLod.value+=(lodT-U.uLod.value)*Math.min(1,dt*3);C.th+=(T.th-C.th)*k;C.ph+=(T.ph-C.ph)*k;C.r+=(T.r-C.r)*kr;C.t.lerp(T.t,camSoft?kr:k);place();
+  const k=1-Math.pow(.0015,dt),kr=camSoft&&T.r>C.r?1-Math.pow(.05,dt):k;U.uLod.value+=(lodT-U.uLod.value)*Math.min(1,dt*3);/* in Play the camera turns slowly (about 2 s), so a new angle never whips */
+  const kth=camSoft?1-Math.pow(.12,dt):k;C.th+=(T.th-C.th)*kth;C.ph+=(T.ph-C.ph)*kth;C.r+=(T.r-C.r)*kr;C.t.lerp(T.t,camSoft?kr:k);place();
   const offT=innerWidth<900?0:((insL+(innerWidth-insR))/2-innerWidth/2),offYT=insB?((insT+(innerHeight-insB))/2-innerHeight/2):0;
   if(Math.abs(offT-offCur)>.3||Math.abs(offYT-offYCur)>.3){offCur+=(offT-offCur)*k;offYCur+=(offYT-offYCur)*k;camera.setViewOffset(innerWidth,innerHeight,-offCur,-offYCur,innerWidth,innerHeight);}
   const ka=Math.min(1,dt*6);let ch=false;

@@ -96,6 +96,20 @@ Speech `s` fires at its start time:
 
 Heat is what makes it look like a brain scan. In the "Heat" colour setting, stars and threads move along a ramp (deep blue → cyan → white) by heat, instead of using voice colours.
 
+### Styles (added 2026-12-01, after Nathaniel watched the first build)
+
+Lightning alone felt too loud, so the strike became one of three styles (cog "Style", key `S`):
+
+- **Messages** (default): a soft bubble with a short trail glides from the speaker to each listener, staggered like a group message, and lands with a small notification ping. The speaker sends with a tiny pulse instead of the big shock ring. Talking to oneself loops out and back to the speaker, like a note to self, and "to no one named" drifts out and dissolves.
+- **Neural**: a faint, slightly curved pathway lights up with an impulse running along it, ending in a soft synapse flash. Self-talk gives two soft pulses at the speaker.
+- **Lightning**: as described below.
+
+The auto camera moves more in every style:
+- a slow orbit (about 0.085 rad/s) with a gentle tilt
+- a turn of up to 1.1 rad at a time to see each exchange side-on, eased over about 2 s
+- tighter framing that reacts sooner, with a minimum frame so self-talk doesn't dive onto one star
+- a slow 8% push-in across each speech when speeches come slower than 4 a second
+
 ### Timing
 
 - Each speech has a **base duration** at 1×: `d = clamp(0.35 + 0.12·√words, 0.35, 2.2)` seconds. Longer speeches hold a little longer, and the Sermon on the Mount (11,251 words) can't stall the run.

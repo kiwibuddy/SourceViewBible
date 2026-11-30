@@ -111,3 +111,42 @@ test('gather: never spreads a cast that is already compact', () => {
   }
   assert.ok(got <= real * 0.8 + 1e-6, `${got} > 0.8 × ${real}`);
 });
+
+/* ── camera: turn to see each exchange side-on, and a slow push-in while a speech plays ── */
+const viewDot = (th, a, b) => Math.sin(th) * (b[0] - a[0]) + Math.cos(th) * (b[2] - a[2]);
+
+test('broadsideTheta: looks at the exchange side-on', () => {
+  const a = [0, 0, 0], b = [1, 0, 0], th = DR.broadsideTheta(a, b, 0);
+  near(viewDot(th, a, b), 0, 1e-9);
+});
+
+test('broadsideTheta: picks the side nearest the current angle', () => {
+  const a = [0, 0, 0], b = [0, 0, 1];      // a line along z: side-on views are at ±π/2
+  near(DR.broadsideTheta(a, b, 1.4), Math.PI / 2, 1e-9);
+  near(DR.broadsideTheta(a, b, -1.4), -Math.PI / 2, 1e-9);
+  near(DR.broadsideTheta(a, b, 1.4 + 2 * Math.PI), Math.PI / 2 + 2 * Math.PI, 1e-9); // stays unwrapped
+});
+
+test('broadsideTheta: never swings more than 1.1 rad at once', () => {
+  const th = DR.broadsideTheta([0, 0, 0], [0, 0, 1], 0);
+  near(Math.abs(th), 1.1, 1e-9);
+});
+
+test('broadsideTheta: a vertical exchange keeps the current angle', () => {
+  assert.equal(DR.broadsideTheta([0, 0, 0], [0, 1, 0.001], 0.7), 0.7);
+});
+
+test('dolly: eases in 8% over a slow speech, none when speeches come fast', () => {
+  near(DR.dolly(0, 2, 1), 1);
+  near(DR.dolly(2, 2, 1), 0.92);
+  near(DR.dolly(5, 2, 1), 0.92);
+  near(DR.dolly(1, 2, 6), 1);
+  assert.ok(DR.dolly(1, 2, 1) < 1 && DR.dolly(1, 2, 1) > 0.92);
+});
+
+test('director: minSpread keeps a one-voice frame from diving in', () => {
+  const tight = DR.createDirector({ fov: 42, minR: 0.1, maxR: 2.75, margin: 1.15 }).update(pts([[0, 0, 0]]), 0).r;
+  const held = DR.createDirector({ fov: 42, minR: 0.1, maxR: 2.75, margin: 1.15, minSpread: 0.16 }).update(pts([[0, 0, 0]]), 0).r;
+  near(held, 0.16 * 1.15 / Math.tan(21 * Math.PI / 180));
+  assert.ok(held > tight);
+});

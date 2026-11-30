@@ -12,7 +12,7 @@ const rgb=h=>[1,3,5].map(k=>parseInt(h.slice(k,k+2),16)/255);
 const fmt=n=>Math.round(n).toLocaleString('en-US');
 
 /* settings (the cog edits these; every change applies live) */
-const SET={cap:3,labels:'speaking',arr:'keep',colour:'voices',glow:'medium',camera:'auto',filters:'apply'};
+const SET={style:'messages',cap:3,labels:'speaking',arr:'keep',colour:'voices',glow:'medium',camera:'auto',filters:'apply'};
 
 let S=null;   // the current run
 const active=()=>!!S;
@@ -27,7 +27,7 @@ function start(scope,opts={}){
   if(S)teardown(false);
   const kind=C.scopeKind(scope),starts=C.baseStarts(D,idx),n=idx.length;
   S={scope,idx,n,kind,starts,factor:C.defaultFactor(starts[n],kind),cast:C.castOf(D,idx),mem:C.createMemory(D,idx),
-    dir:DR.createDirector({fov:42,minR:.45,maxR:R.HOME_R,margin:1.35,hold:1.2,inner:.7,change:.35}),
+    dir:DR.createDirector({fov:42,minR:.4,maxR:R.HOME_R,margin:1.15,hold:.9,inner:.65,change:.22,minSpread:.16}),
     speed:Math.max(0,C.SPEEDS.indexOf(opts.speed||1)),k:0,cur:-1,tBase:0,t:0,phase:'intro',t0:-1,paused:!!opts.paused,
     cam:SET.camera,recent:[],scrubbing:false,fs:prev.fs,prevHash:prev.hash,prevLabels:prev.labels};
   if(opts.cap!==undefined)SET.cap=opts.cap;
@@ -39,7 +39,7 @@ function start(scope,opts={}){
   /* the cast waits faintly; everyone else nearly disappears; threads appear only as they fire */
   const nt=new Float32Array(V.length);for(let i=0;i<V.length;i++)nt[i]=castMask[i]?.22:.04;
   R.setFocus(-1);R.setSizeOverride(null);R.setNodeTargets(nt);R.setEdgeTargets(new Float32Array(D.pairs.length),true);R.setPulseEdges([]);
-  R.setColourMode(SET.colour);FX.clear();FX.bloomReset();FX.setBloom(true);R.setDrift(true);
+  R.setColourMode(SET.colour);FX.clear();FX.bloomReset();FX.setBloom(true);R.setDrift(true,.085);
   R.labelsFor(labelList);
   /* restart on the same speech: if it is in the new list it stays the current one; otherwise the next one fires next */
   if(opts.atSpan!==undefined){const j=C.seekSpan(idx,opts.atSpan);opts.at=idx[j]===opts.atSpan?j+1:j;}
@@ -79,7 +79,8 @@ function colourOf(si){const s=D.spans[si];
   if(SET.colour==='heat')return [1,.97,.9];
   return rgb(ROLE_COL[V[s[0]].r]||ROLE_COL.support);}
 function fireAt(k,t){const si=S.idx[k],h=S.mem.fire(k),c=colourOf(si),rate=S.factor*C.SPEEDS[S.speed]/S.meanDur,life=rate>60?.3:.9;
-  if(h.from>=0){if(h.ripple)FX.ripple(h.from,c,t);else FX.fire(h.from,h.to,c,t,life);}
+  const s=D.spans[si],kind=h.ripple?(s[1].includes(s[0])?'self':'void'):'to';
+  if(h.from>=0)FX.emit(SET.style,h.from,h.to,c,t,life,kind);
   S.cur=k;S.recent.push({k,t});S.lastFireT=t;
   if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(x=>x.fire&&x.fire(S,k,t));}
 function frame(dt,t){if(!S)return;S.t=t;FX.update(t);
@@ -96,8 +97,15 @@ function frame(dt,t){if(!S)return;S.t=t;FX.update(t);
   if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>h.frame&&h.frame(S,dt,t));}
 function direct(t){const pts=[],add=(si,w)=>{const s=D.spans[si];pts.push({p:pointOf(s[0]),w});for(const o of C.others(D,si))pts.push({p:pointOf(o),w});};
   if(S.gathered){for(const i of S.cast)pts.push({p:pointOf(i),w:1});}
-  else{add(S.idx[S.cur],1);for(let j=1;j<=2&&S.cur+j<S.n;j++)add(S.idx[S.cur+j],.5);for(const r of S.recent)if(r.k!==S.cur)add(S.idx[r.k],.25);}
-  const f=S.dir.update(pts,t);if(f.changed)R.setCamTarget(f.t,f.r);}
+  else{add(S.idx[S.cur],1);if(S.cur>0)add(S.idx[S.cur-1],.35);for(let j=1;j<=2&&S.cur+j<S.n;j++)add(S.idx[S.cur+j],.5);for(const r of S.recent)if(r.k!==S.cur)add(S.idx[r.k],.25);}
+  const f=S.dir.update(pts,t);
+  if(f.changed){S.camT=f.t;S.camR=f.r;
+    /* turn to see the exchange side-on */
+    const sp=D.spans[S.idx[S.cur]],o=C.others(D,S.idx[S.cur]);
+    if(!S.gathered&&o.length)R.setOrbit(DR.broadsideTheta(pointOf(sp[0]),pointOf(o[0]),R.getOrbit().th),null);}
+  if(S.camT){/* a slow push-in while each speech plays, and a gentle tilt that keeps the depth visible */
+    const sp=D.spans[S.idx[S.cur]],rate=S.factor*C.SPEEDS[S.speed]/S.meanDur,dur=C.baseDuration(sp[4])/(S.factor*C.SPEEDS[S.speed]);
+    R.setCamTarget(S.camT,S.camR*DR.dolly(t-S.lastFireT,dur,rate));R.setOrbit(null,1.3+.2*Math.sin(t*.13));}}
 function end(){S.phase='end';const pts=[];for(let i=0;i<V.length;i++)if(S.mem.fired[i])pts.push({p:pointOf(i),w:1});
   if(pts.length){const f=DR.createDirector({fov:42,minR:.45,maxR:R.HOME_R}).update(pts,0);R.setCamTarget(f.t,f.r);}
   const ttl=C.scopeTitle(D,S.scope),eh=$('#cine-end h3');eh.textContent=`${ttl}: ${fmt(S.n)} conversation${S.n>1?'s':''}, ${fmt(S.cast.length)} voices`;eh.classList.toggle('long',ttl.length>22);
@@ -228,6 +236,7 @@ if(fromHash){const o=fromHash;try{history.replaceState(history.state,'',location
 
 /* ── the cog: every setting applies live ── */
 const COG=[
+  ['style','Style',[['messages','Messages'],['neural','Neural'],['lightning','Lightning']]],
   ['cap','Captions',[[0,'Off'],[1,'Names'],[2,'Names + reference'],[3,'+ Excerpt']]],
   ['labels','Star labels',[['off','Off'],['speaking','Speaking now'],['cast','Whole cast']]],
   ['arr','Arrangement',[['keep','Keep places'],['gather','Gather the cast']]],
@@ -273,6 +282,7 @@ window.PLAY_HOOKS.push({frame:()=>syncCaption(),start:()=>{if(S){S.capKey='';}$(
   exit:()=>{toggleCog(false);body.classList.remove('idle');},
   key:(e,s)=>{const k=e.key;
     if(k==='c'||k==='C'){setOpt('cap',(SET.cap+1)%4);return true;}
+    if(k==='s'||k==='S'){const L=['messages','neural','lightning'];setOpt('style',L[(L.indexOf(SET.style)+1)%3]);return true;}
     if(k==='g'||k==='G'){if(gatherOK())setOpt('arr',SET.arr==='gather'?'keep':'gather');return true;}
     if(k==='h'||k==='H'){if(SET.colour==='heat')setOpt('colour',s.prevColour||'voices');else{s.prevColour=SET.colour;setOpt('colour','heat');}return true;}
     if(k===','){toggleCog();return true;}
