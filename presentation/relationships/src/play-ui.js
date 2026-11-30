@@ -1,1 +1,176 @@
-/* SourceView Relationships · Play mode interface (cinema mode, transport, picker, cog). Filled in by Task 9. */
+/* SourceView Relationships · Play mode interface: cinema mode, the engine loop, transport, end card.
+   Every speech in a scope fires in Bible order as lightning from speaker to listeners.
+   Exposes window.REL_PLAY: start(scope, opts), exit(), active(), debug(). */
+(function(){
+'use strict';
+const D=window.REL_DATA,R=window.REL_SCENE,C=window.PLAY_CORE,DR=window.PLAY_DIRECTOR,FX=window.PLAY_FX,UI=window.REL_UI;
+if(!R||R.failed||!C||!DR||!FX||!UI)return;
+const V=D.voices,B=D.books,$=s=>document.querySelector(s),body=document.body;
+const ROLE_COL={god:'#FF5A45',lead:'#46D9A0',support:'#6BA9FF',narrator:'#AEBACB',listener:'#7E8C98'};
+const SPH_COL=['#FF3A2E','#FF9700','#FECB01','#88C807','#25B8D7','#5A5AD3','#C44DF8'];
+const rgb=h=>[1,3,5].map(k=>parseInt(h.slice(k,k+2),16)/255);
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+
+/* settings (the cog edits these; every change applies live) */
+const SET={cap:3,labels:'speaking',arr:'keep',colour:'voices',glow:'medium',camera:'auto',filters:'apply'};
+
+let S=null;   // the current run
+const active=()=>!!S;
+
+function filterNow(){return SET.filters==='apply'?{okV:UI.okV,sph:UI.st.sph}:null;}
+function countFor(scope){return C.scopeSpans(D,scope,filterNow()).length;}
+
+/* ── start and exit ── */
+function start(scope,opts={}){
+  const idx=C.scopeSpans(D,scope,filterNow());if(!idx.length)return false;
+  const prev=S?{labels:S.prevLabels,hash:S.prevHash,fs:S.fs}:{labels:R.getLabelsFn(),hash:location.hash,fs:false};
+  if(S)teardown(false);
+  const kind=C.scopeKind(scope),starts=C.baseStarts(D,idx),n=idx.length;
+  S={scope,idx,n,kind,starts,factor:C.defaultFactor(starts[n],kind),cast:C.castOf(D,idx),mem:C.createMemory(D,idx),
+    dir:DR.createDirector({fov:42,minR:.45,maxR:R.HOME_R,margin:1.35,hold:1.2,inner:.7,change:.35}),
+    speed:Math.max(0,C.SPEEDS.indexOf(opts.speed||1)),k:0,cur:-1,tBase:0,t:0,phase:'intro',t0:-1,paused:!!opts.paused,
+    cam:SET.camera,recent:[],scrubbing:false,fs:prev.fs,prevHash:prev.hash,prevLabels:prev.labels};
+  if(opts.cap!==undefined)SET.cap=opts.cap;
+  S.meanDur=starts[n]/n;
+  const castMask=new Uint8Array(V.length);for(const i of S.cast)castMask[i]=1;S.castMask=castMask;
+  UI.closePanel();
+  body.classList.add('cinema');$('#cinema').setAttribute('aria-hidden','false');
+  if(!opts.paused)enterFull();
+  /* the cast waits faintly; everyone else nearly disappears; threads appear only as they fire */
+  const nt=new Float32Array(V.length);for(let i=0;i<V.length;i++)nt[i]=castMask[i]?.22:.04;
+  R.setFocus(-1);R.setSizeOverride(null);R.setNodeTargets(nt);R.setEdgeTargets(new Float32Array(D.pairs.length),true);R.setPulseEdges([]);
+  R.setColourMode(SET.colour);FX.clear();FX.bloomReset();FX.setBloom(true);R.setDrift(true);
+  R.labelsFor(labelList);
+  if(opts.at>0){const a=Math.min(n-1,opts.at);S.mem.scrubTo(a);S.k=a;S.cur=a-1;S.tBase=starts[a];}
+  R.onFrame(frame);R.onManualCamera(onManual);
+  /* opening beat: frame the whole cast once, show the title card */
+  const f=castFrame();R.setCamTarget(f.t,f.r);
+  $('#cine-title h2').textContent=C.scopeTitle(D,scope);
+  $('#cine-title p').textContent=`${fmt(n)} conversation${n>1?'s':''} · ${fmt(S.cast.length)} voices · in Bible order`;
+  $('#cine-end').classList.remove('on');$('#cine-auto').classList.remove('on');
+  $('#cine-big').classList.toggle('on',S.paused);
+  drawDensity();syncBar();showControls();
+  if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>h.start&&h.start(S,opts));
+  return true;}
+function teardown(restore){if(!S)return;
+  if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>h.stop&&h.stop(S));
+  R.onFrame(null);R.onManualCamera(null);FX.clear();FX.setBloom(false);R.setDrift(false);
+  if(restore){R.setHeat(null,null);R.setColourMode('voices');R.setPositions(null);R.labelsFor(S.prevLabels);}
+  S=null;}
+function exit(opts={}){if(!S)return;const fired=S.mem.fired.slice(),wasFs=S.fs;
+  teardown(true);
+  body.classList.remove('cinema','idle');$('#cinema').setAttribute('aria-hidden','true');
+  ['#cine-end','#cine-big','#cine-auto','#cine-title'].forEach(s=>$(s).classList.remove('on'));$('#cine-cogp').classList.remove('open');
+  UI.apply(false);
+  if(opts.explore)UI.showCast(fired);else if(R.home)R.home();
+  if(wasFs&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+  if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>h.exit&&h.exit());}
+function enterFull(){if(document.fullscreenElement)return;
+  const el=document.documentElement;if(el.requestFullscreen)el.requestFullscreen().then(()=>{if(S)S.fs=true;}).catch(()=>{});}
+
+/* ── the engine: one call per animation frame from the scene ── */
+const pointOf=i=>[R.pos[i*3],R.pos[i*3+1],R.pos[i*3+2]];
+function castFrame(){const pts=[];for(const i of S.cast)pts.push({p:pointOf(i),w:1});const d=DR.createDirector({fov:42,minR:.45,maxR:R.HOME_R});return d.update(pts,0);}
+function colourOf(si){const s=D.spans[si];
+  if(SET.colour==='spheres'){const j=C.speechSphere(D,si);return rgb(j<0?'#AEBACB':SPH_COL[j]);}
+  if(SET.colour==='heat')return [1,.97,.9];
+  return rgb(ROLE_COL[V[s[0]].r]||ROLE_COL.support);}
+function fireAt(k,t){const si=S.idx[k],h=S.mem.fire(k),c=colourOf(si),rate=S.factor*C.SPEEDS[S.speed]/S.meanDur,life=rate>60?.3:.9;
+  if(h.from>=0){if(h.ripple)FX.ripple(h.from,c,t);else FX.fire(h.from,h.to,c,t,life);}
+  S.cur=k;S.recent.push({k,t});S.lastFireT=t;
+  if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(x=>x.fire&&x.fire(S,k,t));}
+function frame(dt,t){if(!S)return;S.t=t;FX.update(t);
+  if(S.t0<0)S.t0=t;
+  if(S.phase==='intro'){const a=t-S.t0;$('#cine-title').classList.toggle('on',a>.4&&a<2.1);if(a>=2.5&&!S.paused)S.phase='play';}
+  if(S.phase==='play'&&!S.paused&&!S.scrubbing){S.tBase+=dt*S.factor*C.SPEEDS[S.speed];
+    while(S.k<S.n&&S.starts[S.k]<=S.tBase)fireAt(S.k++,t);
+    if(S.k>=S.n&&S.tBase>=S.starts[S.n])end();}
+  S.mem.step(dt,C.AFTERGLOW[SET.glow],S.paused||S.phase==='end',t);R.setHeat(S.mem.nodeHeat,S.mem.edgeHeat);
+  while(S.recent.length&&t-S.recent[0].t>3)S.recent.shift();
+  if(S.phase==='play'&&S.cam==='auto'&&S.cur>=0)direct(t);
+  syncBar();
+  if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>h.frame&&h.frame(S,dt,t));}
+function direct(t){const pts=[],add=(si,w)=>{const s=D.spans[si];pts.push({p:pointOf(s[0]),w});for(const o of C.others(D,si))pts.push({p:pointOf(o),w});};
+  if(S.gathered){for(const i of S.cast)pts.push({p:pointOf(i),w:1});}
+  else{add(S.idx[S.cur],1);for(let j=1;j<=2&&S.cur+j<S.n;j++)add(S.idx[S.cur+j],.5);for(const r of S.recent)if(r.k!==S.cur)add(S.idx[r.k],.25);}
+  const f=S.dir.update(pts,t);if(f.changed)R.setCamTarget(f.t,f.r);}
+function end(){S.phase='end';const pts=[];for(let i=0;i<V.length;i++)if(S.mem.fired[i])pts.push({p:pointOf(i),w:1});
+  if(pts.length){const f=DR.createDirector({fov:42,minR:.45,maxR:R.HOME_R}).update(pts,0);R.setCamTarget(f.t,f.r);}
+  const ttl=C.scopeTitle(D,S.scope),eh=$('#cine-end h3');eh.textContent=`${ttl}: ${fmt(S.n)} conversation${S.n>1?'s':''}, ${fmt(S.cast.length)} voices`;eh.classList.toggle('long',ttl.length>22);
+  $('#cine-end').classList.add('on');showControls();}
+
+/* ── transport ── */
+function setPaused(p){if(!S)return;S.paused=p;$('#cine-big').classList.remove('on');
+  if(!p){if(S.phase==='end'){replay();return;}if(S.cam==='free'&&SET.camera==='auto'){S.cam='auto';S.dir.reset();$('#cine-auto').classList.remove('on');}if(S.phase==='intro'&&S.t-S.t0>=2.5)S.phase='play';enterFull();}
+  showControls();}
+function step(d){if(!S)return;const k=Math.max(0,Math.min(S.n-1,(S.cur<0?-1:S.cur)+d));if(k===S.cur&&S.cur>=0)return;
+  S.phase='play';$('#cine-end').classList.remove('on');S.mem.scrubTo(k);S.recent=[];fireAt(k,S.t);S.k=k+1;S.tBase=S.starts[k];showControls();}
+function speed(d){if(!S)return;S.speed=Math.max(0,Math.min(C.SPEEDS.length-1,S.speed+d));showControls();}
+function scrubTo(k){S.mem.scrubTo(k);S.k=k;S.cur=k-1;S.tBase=S.starts[k];S.recent=[];FX.clear();if(S.phase!=='play'){S.phase='play';$('#cine-end').classList.remove('on');}}
+function replay(){const sc=S.scope;start(sc,{speed:C.SPEEDS[S.speed]});}
+function syncBar(){if(!S)return;const n=S.n,k=Math.max(0,S.cur);
+  $('#cb-play').textContent=S.paused||S.phase==='end'?'▶':'❚❚';$('#cb-speed').textContent=(C.SPEEDS[S.speed]===.5?'½':C.SPEEDS[S.speed])+'×';
+  const key=S.cur+'|'+S.phase;if(key!==S.barKey){S.barKey=key;
+    $('#cb-now').textContent=S.cur>=0?(()=>{const c=C.caption(D,S.idx[S.cur],2);return `${c.ref} · ${c.who}`;})():`${C.scopeTitle(D,S.scope)} · in Bible order`;}
+  const fr=n>0?Math.min(1,S.tBase/S.starts[n]):0;$('#cb-head').style.left=(fr*100).toFixed(3)+'%';}
+function drawDensity(){const cv=$('#cb-density'),r=cv.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);
+  cv.width=Math.max(1,Math.round(r.width*dpr));cv.height=Math.max(1,Math.round(r.height*dpr));
+  const g=cv.getContext('2d'),bins=Math.max(24,Math.min(160,Math.round(r.width/6))),d=C.density(D,S.idx,bins);let mx=1;for(const x of d.count)if(x>mx)mx=x;
+  g.clearRect(0,0,cv.width,cv.height);const bw=cv.width/bins,h=cv.height-12*dpr;
+  for(let b=0;b<bins;b++){if(!d.count[b])continue;const bh=Math.max(2*dpr,Math.sqrt(d.count[b]/mx)*h);g.fillStyle=d.sph[b]>=0?SPH_COL[d.sph[b]]:'#AEBACB';g.globalAlpha=.8;
+    g.fillRect(b*bw+.5*dpr,h-bh,Math.max(1,bw-1*dpr),bh);}
+  const tk=C.ticks(D,S.idx),every=Math.max(1,Math.ceil(tk.length/Math.max(1,r.width/70)));
+  $('#cb-ticks').innerHTML=tk.filter((x,j)=>j%every===0).map(x=>`<span style="left:${(100*S.starts[x.k]/S.starts[S.n]).toFixed(2)}%">${x.label}</span>`).join('');}
+addEventListener('resize',()=>{if(S)drawDensity();});
+(()=>{const tr=$('#cb-track');let drag=false;
+  const at=e=>{const r=tr.getBoundingClientRect(),fr=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),tb=fr*S.starts[S.n];
+    let lo=0,hi=S.n;while(lo<hi){const m=(lo+hi)>>1;if(S.starts[m]<tb)lo=m+1;else hi=m;}return Math.min(S.n-1,lo);};
+  tr.addEventListener('pointerdown',e=>{if(!S)return;drag=true;S.scrubbing=true;tr.setPointerCapture(e.pointerId);scrubTo(at(e));});
+  tr.addEventListener('pointermove',e=>{if(drag&&S)scrubTo(at(e));});
+  const up=()=>{if(!drag)return;drag=false;if(S)S.scrubbing=false;};tr.addEventListener('pointerup',up);tr.addEventListener('pointercancel',up);})();
+$('#cb-play').onclick=()=>setPaused(!(S&&S.paused)&&S.phase!=='end');
+$('#cb-prev').onclick=()=>step(-1);$('#cb-next').onclick=()=>step(1);
+$('#cb-speed').onclick=()=>{if(S){S.speed=(S.speed+1)%C.SPEEDS.length;showControls();}};
+$('#cb-exit').onclick=()=>exit();
+$('#cine-big').onclick=()=>setPaused(false);
+$('#cine-auto').onclick=()=>{if(!S)return;S.cam='auto';S.dir.reset();$('#cine-auto').classList.remove('on');};
+$('#cine-end').addEventListener('click',e=>{const b=e.target.closest('[data-end]');if(!b||!S)return;const a=b.dataset.end;
+  if(a==='again')replay();else if(a==='explore')exit({explore:true});else{exit();if(window.REL_PLAY.openPicker)window.REL_PLAY.openPicker();}});
+
+/* the presenter takes the camera by dragging, pinching or scrolling */
+function onManual(){if(!S||S.cam==='free')return;S.cam='free';$('#cine-auto').classList.add('on');showControls();}
+
+/* ── controls show on any input and hide after 2.5 s while playing ── */
+let idleT=0;
+function showControls(){if(!S)return;body.classList.remove('idle');clearTimeout(idleT);
+  idleT=setTimeout(()=>{if(S&&!S.paused&&S.phase!=='end'&&!$('#cine-cogp').classList.contains('open'))body.classList.add('idle');},2500);}
+['pointermove','pointerdown','wheel'].forEach(ev=>addEventListener(ev,()=>{if(S)showControls();},{passive:true}));
+
+/* ── keys (ui.js steps aside while Play is active) ── */
+document.addEventListener('keydown',e=>{if(!S)return;showControls();
+  if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&e.key!=='Escape')return;
+  const k=e.key;let used=true;
+  if(k===' '||k==='Spacebar')setPaused(!S.paused&&S.phase!=='end');
+  else if(k==='ArrowLeft'||k==='PageUp')step(-1);
+  else if(k==='ArrowRight'||k==='PageDown')step(1);
+  else if(k==='ArrowUp')speed(1);else if(k==='ArrowDown')speed(-1);
+  else if(k==='Escape'){if(S.paused||S.phase==='end')exit();else setPaused(true);}
+  else used=false;
+  if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>{if(!used&&h.key&&h.key(e,S))used=true;});
+  if(used)e.preventDefault();});
+
+/* leaving full screen from the browser, or hiding the tab, pauses */
+document.addEventListener('fullscreenchange',()=>{if(S&&!document.fullscreenElement&&S.fs){S.fs=false;setPaused(true);}});
+document.addEventListener('visibilitychange',()=>{if(S&&document.hidden)setPaused(true);});
+
+/* star labels: whoever is speaking now, flashing on with the strike and fading with the heat */
+function labelList(){if(!S||SET.labels==='off')return [];
+  if(SET.labels==='cast')return [...S.cast].sort((a,b)=>V[b].w-V[a].w).slice(0,24);
+  if(S.cur<0)return [];const s=D.spans[S.idx[S.cur]],out=[{i:s[0],hi:1}];for(const o of C.others(D,S.idx[S.cur]).slice(0,4))out.push(o);
+  return S.t-S.lastFireT<2.5?out:[];}
+
+window.REL_PLAY={start,exit,active,countFor,SET,
+  debug:()=>S?{k:S.k,cur:S.cur,n:S.n,t:+S.tBase.toFixed(2),paused:S.paused,phase:S.phase,speed:C.SPEEDS[S.speed],factor:+S.factor.toFixed(3),cam:S.cam,
+    live:FX.stats().live,bloom:FX.stats().bloom,frameMs:FX.stats().frameMs,cast:S.cast.length}:null,
+  _state:()=>S,_hooks:{setPaused,step,speed,showControls,drawDensity,syncBar}};
+})();

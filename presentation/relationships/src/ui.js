@@ -518,7 +518,7 @@ function readHash(){const q=new URLSearchParams(location.hash.slice(1));const nu
   return q;}
 
 /* ── keys ── */
-document.addEventListener('keydown',e=>{const typing=/INPUT|TEXTAREA/.test(document.activeElement.tagName);
+document.addEventListener('keydown',e=>{if(window.REL_PLAY&&REL_PLAY.active())return;const typing=/INPUT|TEXTAREA/.test(document.activeElement.tagName);
   if(vidEl.classList.contains('open')){if(e.key==='Escape'){e.preventDefault();if(vidIsFull())vidFull(false);else closeVideo();}return;}
   if(vEl.classList.contains('open')){if(e.key==='Escape'){e.preventDefault();closeVerse();}else if(e.key==='ArrowLeft')vStep(-1);else if(e.key==='ArrowRight')vStep(1);return;}
   if(e.key==='/'&&!typing){e.preventDefault();$('#search').focus();return;}
@@ -529,6 +529,12 @@ document.addEventListener('keydown',e=>{const typing=/INPUT|TEXTAREA/.test(docum
   if(e.key==='l'||e.key==='L')$('#btn-list').click();
   if((e.key==='e'||e.key==='E')&&panel.classList.contains('open'))expBtn.click();});
 $('#btn-full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{});};
+
+/* ── bridge for Play mode (play-ui.js): filter state, apply, and "Explore" leaving the played cast lit ── */
+function showCast(mask){const nt=new Float32Array(V.length),et=new Float32Array(P.length),pulse=[];
+  V.forEach((v,i)=>{nt[i]=mask[i]?1:.03;});P.forEach((p,e)=>{if(mask[p.a]&&mask[p.b]){et[e]=1;pulse.push(e);}});
+  if(S.setNodeTargets){S.setFocus(-1);S.setNodeTargets(nt);S.setEdgeTargets(et);S.setPulseEdges(pulse.sort((a,b)=>pw(b)-pw(a)));}}
+window.REL_UI={get st(){return st;},okV,okE,apply,closePanel,showCast,writeHash,readHash};
 
 /* ── start ── */
 $('#intro-sub').textContent=`${fmt(M.speakers)} speakers · ${fmt(M.pairs)} relationships · ${fmt(M.speeches)} speeches`;

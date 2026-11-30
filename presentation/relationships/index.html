@@ -389,6 +389,59 @@ td i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8p
 .vidbox.isfull .vidt .p-kicker,.vidbox.isfull .vidt small{display:none}
 .vidbox.isfull .vidt h3{margin-top:0;text-shadow:0 2px 12px rgba(0,0,0,.8)}
 
+/* ── Play mode (cinema) ── */
+#cinema{display:none}
+body.cinema #cinema{display:block}
+body.cinema #top,body.cinema #rail,body.cinema #rail-toggle,body.cinema #legend,body.cinema #panel,body.cinema #focus-chip,body.cinema #intro,body.cinema #tip,body.cinema #sheet,body.cinema #about{display:none!important}
+body.cinema #gl{cursor:default}
+#cine-title{position:fixed;left:6vw;bottom:22vh;z-index:12;opacity:0;transform:translateY(10px);transition:opacity .7s var(--out),transform .9s var(--out);pointer-events:none}
+#cine-title.on{opacity:1;transform:none}
+#cine-title h2{font:400 clamp(44px,7vw,96px)/1 var(--display);color:#fff;letter-spacing:-.01em}
+#cine-title p{margin-top:12px;font:600 15px var(--sans);letter-spacing:.06em;color:var(--ink-2)}
+#cine-cap{position:fixed;left:6vw;right:6vw;bottom:calc(118px + env(safe-area-inset-bottom));z-index:12;pointer-events:none;max-width:880px;transition:opacity .35s}
+#cine-cap .who{font:700 clamp(18px,2.2vw,28px)/1.2 var(--sans);color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.9)}
+#cine-cap .ref{margin-top:6px;font:700 12.5px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2);text-shadow:0 1px 8px rgba(0,0,0,.9)}
+#cine-cap .ex{margin-top:10px;font:italic 400 clamp(18px,2vw,26px)/1.4 var(--read);color:var(--cream);text-shadow:0 2px 14px rgba(0,0,0,.9)}
+#cine-cap .cred{margin-top:8px;font:600 10.5px var(--sans);letter-spacing:.06em;color:var(--ink-3);display:none}
+#cine-cap.ex-on .cred{display:block}
+#cine-cap .who:empty,#cine-cap .ref:empty,#cine-cap .ex:empty{display:none}
+#cine-big{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:14;width:112px;height:112px;border-radius:50%;background:rgba(255,255,255,.12);border:1.5px solid var(--line-2);font-size:44px;color:#fff;display:none;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#cine-big.on{display:block}
+#cine-auto{position:fixed;left:50%;top:calc(18px + env(safe-area-inset-top));transform:translateX(-50%);z-index:13;padding:9px 16px;border-radius:999px;font:700 12.5px var(--sans);color:var(--ink);display:none}
+#cine-auto.on{display:block}
+#cine-cog{position:fixed;right:18px;top:calc(18px + env(safe-area-inset-top));z-index:13;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;color:var(--ink-2)}
+#cine-cog svg{width:20px;height:20px}
+#cine-cogp{position:fixed;right:18px;top:calc(70px + env(safe-area-inset-top));z-index:13;width:min(340px,calc(100vw - 36px));max-height:calc(100vh - 220px);overflow:auto;border-radius:18px;padding:14px 16px;display:none}
+#cine-cogp.open{display:block}
+#cine-bar{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:13;width:min(920px,calc(100vw - 32px));border-radius:18px;padding:8px 12px 10px}
+#cine-bar .row{display:flex;align-items:center;gap:4px}
+#cine-bar .row button{min-width:38px;height:36px;border-radius:10px;font:700 15px var(--sans);color:var(--ink);padding:0 8px}
+#cine-bar .row button:hover,#cine-cog:hover{background:rgba(255,255,255,.08)}
+#cb-speed{font-size:13px!important;color:var(--ink-2)!important}
+#cb-now{flex:1;min-width:0;padding:0 8px;font:600 13px var(--sans);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cb-track{position:relative;height:34px;margin-top:4px;cursor:pointer;touch-action:none}
+#cb-density{position:absolute;inset:0;width:100%;height:100%}
+#cb-ticks{position:absolute;inset:0;pointer-events:none}
+#cb-ticks span{position:absolute;bottom:-1px;font:600 9.5px var(--sans);color:var(--ink-3);white-space:nowrap;border-left:1px solid var(--line-2);padding-left:3px;height:10px;line-height:10px}
+#cb-head{position:absolute;top:-2px;bottom:-2px;width:2px;background:#fff;border-radius:1px;box-shadow:0 0 10px rgba(255,255,255,.8);left:0;pointer-events:none}
+#cine-cog,#cine-bar{transition:opacity .45s,transform .45s var(--out)}
+body.cinema.idle #cine-cog,body.cinema.idle #cine-bar{opacity:0;pointer-events:none}
+body.cinema.idle #cine-bar{transform:translate(-50%,12px)}
+body.cinema.idle{cursor:none}
+#cine-end{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:14;padding:28px 30px;border-radius:22px;text-align:center;display:none;max-width:calc(100vw - 32px)}
+#cine-end.on{display:block}
+#cine-end h3{font:400 clamp(28px,4vw,44px)/1.1 var(--display);color:#fff}
+#cine-end{width:min(560px,calc(100vw - 32px))}
+#cine-end h3.long{font-size:clamp(22px,2.6vw,30px);line-height:1.2}
+#cine-end p{margin:8px 0 20px;font:600 13px var(--sans);color:var(--ink-3);letter-spacing:.06em}
+#cine-end .btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+@media (max-width:600px) and (orientation:portrait){
+  #cine-cap{bottom:calc(128px + env(safe-area-inset-bottom))}
+  #cine-cap .who{font-size:15px}#cine-cap .ex{font-size:15px}#cine-cap .ref{font-size:10.5px}
+  #cine-title{bottom:30vh}#cine-title p{font-size:12px}
+  #cb-ticks span{display:none}
+}
+
 </style>
 </head>
 <body>
@@ -450,6 +503,25 @@ td i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8p
     <div class="vidframe" id="vidframe"></div>
     <footer class="vidfoot"><span>Full screen keeps the ✕ on screen · Esc or Back also closes</span><a id="vidyt" target="_blank" rel="noopener">Open on YouTube ↗</a></footer>
   </section>
+</div>
+<div id="cinema" aria-hidden="true">
+  <div id="cine-title"><h2></h2><p></p></div>
+  <div id="cine-cap" aria-live="polite"><div class="who"></div><div class="ref"></div><div class="ex"></div><div class="cred">NLT © Tyndale House Foundation</div></div>
+  <button id="cine-big" aria-label="Play">▶</button>
+  <button id="cine-auto" class="glass">Auto camera</button>
+  <button id="cine-cog" class="glass" aria-label="Play settings (,)" title="Settings (,)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+  <div id="cine-cogp" class="glass" role="dialog" aria-label="Play settings"></div>
+  <div id="cine-bar" class="glass">
+    <div class="row">
+      <button id="cb-play" aria-label="Play or pause (Space)">▶</button>
+      <button id="cb-prev" aria-label="Previous speech (←)">‹</button><button id="cb-next" aria-label="Next speech (→)">›</button>
+      <button id="cb-speed" aria-label="Speed (↑ ↓)">1×</button>
+      <span id="cb-now"></span>
+      <button id="cb-exit" aria-label="Leave Play (Esc)">✕</button>
+    </div>
+    <div id="cb-track"><canvas id="cb-density"></canvas><div id="cb-ticks"></div><div id="cb-head"></div></div>
+  </div>
+  <div id="cine-end" class="glass"><h3></h3><p>in Bible order</p><div class="btns"><button class="btn pri" data-end="again">Play again</button><button class="btn" data-end="choose">Choose another</button><button class="btn" data-end="explore">Explore</button></div></div>
 </div>
 <section id="sheet" class="glass"><header><span>Voices in view</span><button class="tbtn" data-close>Close ✕</button></header><div class="scroll" id="sheet-body"></div></section>
 <section id="about" class="glass" style="position:fixed;inset:84px 16px 16px auto;width:min(620px,calc(100vw - 32px));z-index:13;border-radius:20px;display:none;flex-direction:column;overflow:hidden">
@@ -621,21 +693,23 @@ const labels=document.getElementById('labels'),pool=[];
 function labelEl(k){while(pool.length<=k){const d=document.createElement('div');d.className='lab';labels.appendChild(d);pool.push(d);}return pool[k];}
 let labelFn=null;R.labelsFor=fn=>{labelFn=fn;};
 const camD=new Float32Array(N),cand=[...Array(N).keys()];
+/* a star counts as visible for labels when it is shown or, in Play, when it is hot */
+const vis=i=>U.uHeatOn.value?Math.max(alpha[i],Math.min(1,heatN[i])):alpha[i];
 function drawLabels(){const base=labelFn?labelFn(hoverH):byWords.slice(0,16);project();const placed=[];let k=0;
   const zoom=HOME_R()/C.r,extra=Math.round(Math.min(48,Math.max(0,(zoom-1.15)*16))),seen=new Set(base.map(it=>it.i!==undefined?it.i:it));
   for(let i=0;i<N;i++)camD[i]=camera.position.distanceTo(tmp.set(pos[i*3],pos[i*3+1],pos[i*3+2]));
   let list=base;
   if(extra){const lod=U.uLod.value,sc=i=>size[i]*szAt(camD[i])*(lod>.5?revealAt(rank[i],camD[i]):1);
-    const more=cand.filter(i=>!seen.has(i)&&alpha[i]>.35&&sz[i]<=1&&sx[i]>(innerWidth<900?8:insL+12)&&sy[i]>(insT||60)+8&&sx[i]<innerWidth-(innerWidth<900?8:insR+12)-60&&sy[i]<innerHeight-(insB||0)-12).sort((a,b)=>sc(b)-sc(a)).slice(0,extra*3);
+    const more=cand.filter(i=>!seen.has(i)&&vis(i)>.35&&sz[i]<=1&&sx[i]>(innerWidth<900?8:insL+12)&&sy[i]>(insT||60)+8&&sx[i]<innerWidth-(innerWidth<900?8:insR+12)-60&&sy[i]<innerHeight-(insB||0)-12).sort((a,b)=>sc(b)-sc(a)).slice(0,extra*3);
     list=base.concat(more.map(i=>({i,sm:1})));}
   const cap=26+extra;
-  for(const item of list){const i=item.i!==undefined?item.i:item;if(alpha[i]<.35||sz[i]>1)continue;
+  for(const item of list){const i=item.i!==undefined?item.i:item;if(vis(i)<.35||sz[i]>1)continue;
     const x=sx[i],y=sy[i];if(x<-50||y<-30||x>innerWidth+50||y>innerHeight+30)continue;
     const dist=camD[i],off=Math.min(75,size[i]*U.uScale.value*szAt(dist))*.45+8;
     const name=V[i].n,w=name.length*8.4+16;let lx=x+off;if(lx+w>innerWidth-6)lx=x-off-w+10;if(lx<4)lx=4;const rect=[lx,y-9,lx+w,y+9];
     if(placed.some(r=>!(rect[2]<r[0]||rect[0]>r[2]||rect[3]<r[1]||rect[1]>r[3])))continue;placed.push(rect);
     const el=labelEl(k++);if(el.textContent!==name)el.textContent=name;
-    el.className='lab'+(item.hi?' hi':item.sm?' sm':i===byWords[0]||rank[i]<.012?' big':'');el.style.opacity=String(Math.min(1,alpha[i]*1.2)*Math.min(1,Math.max(0,U.uT.value-2.2)));
+    el.className='lab'+(item.hi?' hi':item.sm?' sm':i===byWords[0]||rank[i]<.012?' big':'');el.style.opacity=String(Math.min(1,vis(i)*1.2)*Math.min(1,Math.max(0,U.uT.value-2.2)));
     el.style.transform=`translate(${lx.toFixed(1)}px,${(y-9).toFixed(1)}px)`;if(k>=cap)break;}
   for(let j=k;j<pool.length;j++)pool[j].style.opacity='0';}
 
@@ -1216,7 +1290,7 @@ function readHash(){const q=new URLSearchParams(location.hash.slice(1));const nu
   return q;}
 
 /* ── keys ── */
-document.addEventListener('keydown',e=>{const typing=/INPUT|TEXTAREA/.test(document.activeElement.tagName);
+document.addEventListener('keydown',e=>{if(window.REL_PLAY&&REL_PLAY.active())return;const typing=/INPUT|TEXTAREA/.test(document.activeElement.tagName);
   if(vidEl.classList.contains('open')){if(e.key==='Escape'){e.preventDefault();if(vidIsFull())vidFull(false);else closeVideo();}return;}
   if(vEl.classList.contains('open')){if(e.key==='Escape'){e.preventDefault();closeVerse();}else if(e.key==='ArrowLeft')vStep(-1);else if(e.key==='ArrowRight')vStep(1);return;}
   if(e.key==='/'&&!typing){e.preventDefault();$('#search').focus();return;}
@@ -1227,6 +1301,12 @@ document.addEventListener('keydown',e=>{const typing=/INPUT|TEXTAREA/.test(docum
   if(e.key==='l'||e.key==='L')$('#btn-list').click();
   if((e.key==='e'||e.key==='E')&&panel.classList.contains('open'))expBtn.click();});
 $('#btn-full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{});};
+
+/* ── bridge for Play mode (play-ui.js): filter state, apply, and "Explore" leaving the played cast lit ── */
+function showCast(mask){const nt=new Float32Array(V.length),et=new Float32Array(P.length),pulse=[];
+  V.forEach((v,i)=>{nt[i]=mask[i]?1:.03;});P.forEach((p,e)=>{if(mask[p.a]&&mask[p.b]){et[e]=1;pulse.push(e);}});
+  if(S.setNodeTargets){S.setFocus(-1);S.setNodeTargets(nt);S.setEdgeTargets(et);S.setPulseEdges(pulse.sort((a,b)=>pw(b)-pw(a)));}}
+window.REL_UI={get st(){return st;},okV,okE,apply,closePanel,showCast,writeHash,readHash};
 
 /* ── start ── */
 $('#intro-sub').textContent=`${fmt(M.speakers)} speakers · ${fmt(M.pairs)} relationships · ${fmt(M.speeches)} speeches`;
@@ -1550,7 +1630,182 @@ window.PLAY_FX={fire,ring,ripple,clear,update,stats,setBloom,bloomReset};
 
 </script>
 <script>
-/* SourceView Relationships · Play mode interface (cinema mode, transport, picker, cog). Filled in by Task 9. */
+/* SourceView Relationships · Play mode interface: cinema mode, the engine loop, transport, end card.
+   Every speech in a scope fires in Bible order as lightning from speaker to listeners.
+   Exposes window.REL_PLAY: start(scope, opts), exit(), active(), debug(). */
+(function(){
+'use strict';
+const D=window.REL_DATA,R=window.REL_SCENE,C=window.PLAY_CORE,DR=window.PLAY_DIRECTOR,FX=window.PLAY_FX,UI=window.REL_UI;
+if(!R||R.failed||!C||!DR||!FX||!UI)return;
+const V=D.voices,B=D.books,$=s=>document.querySelector(s),body=document.body;
+const ROLE_COL={god:'#FF5A45',lead:'#46D9A0',support:'#6BA9FF',narrator:'#AEBACB',listener:'#7E8C98'};
+const SPH_COL=['#FF3A2E','#FF9700','#FECB01','#88C807','#25B8D7','#5A5AD3','#C44DF8'];
+const rgb=h=>[1,3,5].map(k=>parseInt(h.slice(k,k+2),16)/255);
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+
+/* settings (the cog edits these; every change applies live) */
+const SET={cap:3,labels:'speaking',arr:'keep',colour:'voices',glow:'medium',camera:'auto',filters:'apply'};
+
+let S=null;   // the current run
+const active=()=>!!S;
+
+function filterNow(){return SET.filters==='apply'?{okV:UI.okV,sph:UI.st.sph}:null;}
+function countFor(scope){return C.scopeSpans(D,scope,filterNow()).length;}
+
+/* ── start and exit ── */
+function start(scope,opts={}){
+  const idx=C.scopeSpans(D,scope,filterNow());if(!idx.length)return false;
+  const prev=S?{labels:S.prevLabels,hash:S.prevHash,fs:S.fs}:{labels:R.getLabelsFn(),hash:location.hash,fs:false};
+  if(S)teardown(false);
+  const kind=C.scopeKind(scope),starts=C.baseStarts(D,idx),n=idx.length;
+  S={scope,idx,n,kind,starts,factor:C.defaultFactor(starts[n],kind),cast:C.castOf(D,idx),mem:C.createMemory(D,idx),
+    dir:DR.createDirector({fov:42,minR:.45,maxR:R.HOME_R,margin:1.35,hold:1.2,inner:.7,change:.35}),
+    speed:Math.max(0,C.SPEEDS.indexOf(opts.speed||1)),k:0,cur:-1,tBase:0,t:0,phase:'intro',t0:-1,paused:!!opts.paused,
+    cam:SET.camera,recent:[],scrubbing:false,fs:prev.fs,prevHash:prev.hash,prevLabels:prev.labels};
+  if(opts.cap!==undefined)SET.cap=opts.cap;
+  S.meanDur=starts[n]/n;
+  const castMask=new Uint8Array(V.length);for(const i of S.cast)castMask[i]=1;S.castMask=castMask;
+  UI.closePanel();
+  body.classList.add('cinema');$('#cinema').setAttribute('aria-hidden','false');
+  if(!opts.paused)enterFull();
+  /* the cast waits faintly; everyone else nearly disappears; threads appear only as they fire */
+  const nt=new Float32Array(V.length);for(let i=0;i<V.length;i++)nt[i]=castMask[i]?.22:.04;
+  R.setFocus(-1);R.setSizeOverride(null);R.setNodeTargets(nt);R.setEdgeTargets(new Float32Array(D.pairs.length),true);R.setPulseEdges([]);
+  R.setColourMode(SET.colour);FX.clear();FX.bloomReset();FX.setBloom(true);R.setDrift(true);
+  R.labelsFor(labelList);
+  if(opts.at>0){const a=Math.min(n-1,opts.at);S.mem.scrubTo(a);S.k=a;S.cur=a-1;S.tBase=starts[a];}
+  R.onFrame(frame);R.onManualCamera(onManual);
+  /* opening beat: frame the whole cast once, show the title card */
+  const f=castFrame();R.setCamTarget(f.t,f.r);
+  $('#cine-title h2').textContent=C.scopeTitle(D,scope);
+  $('#cine-title p').textContent=`${fmt(n)} conversation${n>1?'s':''} · ${fmt(S.cast.length)} voices · in Bible order`;
+  $('#cine-end').classList.remove('on');$('#cine-auto').classList.remove('on');
+  $('#cine-big').classList.toggle('on',S.paused);
+  drawDensity();syncBar();showControls();
+  if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>h.start&&h.start(S,opts));
+  return true;}
+function teardown(restore){if(!S)return;
+  if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>h.stop&&h.stop(S));
+  R.onFrame(null);R.onManualCamera(null);FX.clear();FX.setBloom(false);R.setDrift(false);
+  if(restore){R.setHeat(null,null);R.setColourMode('voices');R.setPositions(null);R.labelsFor(S.prevLabels);}
+  S=null;}
+function exit(opts={}){if(!S)return;const fired=S.mem.fired.slice(),wasFs=S.fs;
+  teardown(true);
+  body.classList.remove('cinema','idle');$('#cinema').setAttribute('aria-hidden','true');
+  ['#cine-end','#cine-big','#cine-auto','#cine-title'].forEach(s=>$(s).classList.remove('on'));$('#cine-cogp').classList.remove('open');
+  UI.apply(false);
+  if(opts.explore)UI.showCast(fired);else if(R.home)R.home();
+  if(wasFs&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+  if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>h.exit&&h.exit());}
+function enterFull(){if(document.fullscreenElement)return;
+  const el=document.documentElement;if(el.requestFullscreen)el.requestFullscreen().then(()=>{if(S)S.fs=true;}).catch(()=>{});}
+
+/* ── the engine: one call per animation frame from the scene ── */
+const pointOf=i=>[R.pos[i*3],R.pos[i*3+1],R.pos[i*3+2]];
+function castFrame(){const pts=[];for(const i of S.cast)pts.push({p:pointOf(i),w:1});const d=DR.createDirector({fov:42,minR:.45,maxR:R.HOME_R});return d.update(pts,0);}
+function colourOf(si){const s=D.spans[si];
+  if(SET.colour==='spheres'){const j=C.speechSphere(D,si);return rgb(j<0?'#AEBACB':SPH_COL[j]);}
+  if(SET.colour==='heat')return [1,.97,.9];
+  return rgb(ROLE_COL[V[s[0]].r]||ROLE_COL.support);}
+function fireAt(k,t){const si=S.idx[k],h=S.mem.fire(k),c=colourOf(si),rate=S.factor*C.SPEEDS[S.speed]/S.meanDur,life=rate>60?.3:.9;
+  if(h.from>=0){if(h.ripple)FX.ripple(h.from,c,t);else FX.fire(h.from,h.to,c,t,life);}
+  S.cur=k;S.recent.push({k,t});S.lastFireT=t;
+  if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(x=>x.fire&&x.fire(S,k,t));}
+function frame(dt,t){if(!S)return;S.t=t;FX.update(t);
+  if(S.t0<0)S.t0=t;
+  if(S.phase==='intro'){const a=t-S.t0;$('#cine-title').classList.toggle('on',a>.4&&a<2.1);if(a>=2.5&&!S.paused)S.phase='play';}
+  if(S.phase==='play'&&!S.paused&&!S.scrubbing){S.tBase+=dt*S.factor*C.SPEEDS[S.speed];
+    while(S.k<S.n&&S.starts[S.k]<=S.tBase)fireAt(S.k++,t);
+    if(S.k>=S.n&&S.tBase>=S.starts[S.n])end();}
+  S.mem.step(dt,C.AFTERGLOW[SET.glow],S.paused||S.phase==='end',t);R.setHeat(S.mem.nodeHeat,S.mem.edgeHeat);
+  while(S.recent.length&&t-S.recent[0].t>3)S.recent.shift();
+  if(S.phase==='play'&&S.cam==='auto'&&S.cur>=0)direct(t);
+  syncBar();
+  if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>h.frame&&h.frame(S,dt,t));}
+function direct(t){const pts=[],add=(si,w)=>{const s=D.spans[si];pts.push({p:pointOf(s[0]),w});for(const o of C.others(D,si))pts.push({p:pointOf(o),w});};
+  if(S.gathered){for(const i of S.cast)pts.push({p:pointOf(i),w:1});}
+  else{add(S.idx[S.cur],1);for(let j=1;j<=2&&S.cur+j<S.n;j++)add(S.idx[S.cur+j],.5);for(const r of S.recent)if(r.k!==S.cur)add(S.idx[r.k],.25);}
+  const f=S.dir.update(pts,t);if(f.changed)R.setCamTarget(f.t,f.r);}
+function end(){S.phase='end';const pts=[];for(let i=0;i<V.length;i++)if(S.mem.fired[i])pts.push({p:pointOf(i),w:1});
+  if(pts.length){const f=DR.createDirector({fov:42,minR:.45,maxR:R.HOME_R}).update(pts,0);R.setCamTarget(f.t,f.r);}
+  const ttl=C.scopeTitle(D,S.scope),eh=$('#cine-end h3');eh.textContent=`${ttl}: ${fmt(S.n)} conversation${S.n>1?'s':''}, ${fmt(S.cast.length)} voices`;eh.classList.toggle('long',ttl.length>22);
+  $('#cine-end').classList.add('on');showControls();}
+
+/* ── transport ── */
+function setPaused(p){if(!S)return;S.paused=p;$('#cine-big').classList.remove('on');
+  if(!p){if(S.phase==='end'){replay();return;}if(S.cam==='free'&&SET.camera==='auto'){S.cam='auto';S.dir.reset();$('#cine-auto').classList.remove('on');}if(S.phase==='intro'&&S.t-S.t0>=2.5)S.phase='play';enterFull();}
+  showControls();}
+function step(d){if(!S)return;const k=Math.max(0,Math.min(S.n-1,(S.cur<0?-1:S.cur)+d));if(k===S.cur&&S.cur>=0)return;
+  S.phase='play';$('#cine-end').classList.remove('on');S.mem.scrubTo(k);S.recent=[];fireAt(k,S.t);S.k=k+1;S.tBase=S.starts[k];showControls();}
+function speed(d){if(!S)return;S.speed=Math.max(0,Math.min(C.SPEEDS.length-1,S.speed+d));showControls();}
+function scrubTo(k){S.mem.scrubTo(k);S.k=k;S.cur=k-1;S.tBase=S.starts[k];S.recent=[];FX.clear();if(S.phase!=='play'){S.phase='play';$('#cine-end').classList.remove('on');}}
+function replay(){const sc=S.scope;start(sc,{speed:C.SPEEDS[S.speed]});}
+function syncBar(){if(!S)return;const n=S.n,k=Math.max(0,S.cur);
+  $('#cb-play').textContent=S.paused||S.phase==='end'?'▶':'❚❚';$('#cb-speed').textContent=(C.SPEEDS[S.speed]===.5?'½':C.SPEEDS[S.speed])+'×';
+  const key=S.cur+'|'+S.phase;if(key!==S.barKey){S.barKey=key;
+    $('#cb-now').textContent=S.cur>=0?(()=>{const c=C.caption(D,S.idx[S.cur],2);return `${c.ref} · ${c.who}`;})():`${C.scopeTitle(D,S.scope)} · in Bible order`;}
+  const fr=n>0?Math.min(1,S.tBase/S.starts[n]):0;$('#cb-head').style.left=(fr*100).toFixed(3)+'%';}
+function drawDensity(){const cv=$('#cb-density'),r=cv.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);
+  cv.width=Math.max(1,Math.round(r.width*dpr));cv.height=Math.max(1,Math.round(r.height*dpr));
+  const g=cv.getContext('2d'),bins=Math.max(24,Math.min(160,Math.round(r.width/6))),d=C.density(D,S.idx,bins);let mx=1;for(const x of d.count)if(x>mx)mx=x;
+  g.clearRect(0,0,cv.width,cv.height);const bw=cv.width/bins,h=cv.height-12*dpr;
+  for(let b=0;b<bins;b++){if(!d.count[b])continue;const bh=Math.max(2*dpr,Math.sqrt(d.count[b]/mx)*h);g.fillStyle=d.sph[b]>=0?SPH_COL[d.sph[b]]:'#AEBACB';g.globalAlpha=.8;
+    g.fillRect(b*bw+.5*dpr,h-bh,Math.max(1,bw-1*dpr),bh);}
+  const tk=C.ticks(D,S.idx),every=Math.max(1,Math.ceil(tk.length/Math.max(1,r.width/70)));
+  $('#cb-ticks').innerHTML=tk.filter((x,j)=>j%every===0).map(x=>`<span style="left:${(100*S.starts[x.k]/S.starts[S.n]).toFixed(2)}%">${x.label}</span>`).join('');}
+addEventListener('resize',()=>{if(S)drawDensity();});
+(()=>{const tr=$('#cb-track');let drag=false;
+  const at=e=>{const r=tr.getBoundingClientRect(),fr=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),tb=fr*S.starts[S.n];
+    let lo=0,hi=S.n;while(lo<hi){const m=(lo+hi)>>1;if(S.starts[m]<tb)lo=m+1;else hi=m;}return Math.min(S.n-1,lo);};
+  tr.addEventListener('pointerdown',e=>{if(!S)return;drag=true;S.scrubbing=true;tr.setPointerCapture(e.pointerId);scrubTo(at(e));});
+  tr.addEventListener('pointermove',e=>{if(drag&&S)scrubTo(at(e));});
+  const up=()=>{if(!drag)return;drag=false;if(S)S.scrubbing=false;};tr.addEventListener('pointerup',up);tr.addEventListener('pointercancel',up);})();
+$('#cb-play').onclick=()=>setPaused(!(S&&S.paused)&&S.phase!=='end');
+$('#cb-prev').onclick=()=>step(-1);$('#cb-next').onclick=()=>step(1);
+$('#cb-speed').onclick=()=>{if(S){S.speed=(S.speed+1)%C.SPEEDS.length;showControls();}};
+$('#cb-exit').onclick=()=>exit();
+$('#cine-big').onclick=()=>setPaused(false);
+$('#cine-auto').onclick=()=>{if(!S)return;S.cam='auto';S.dir.reset();$('#cine-auto').classList.remove('on');};
+$('#cine-end').addEventListener('click',e=>{const b=e.target.closest('[data-end]');if(!b||!S)return;const a=b.dataset.end;
+  if(a==='again')replay();else if(a==='explore')exit({explore:true});else{exit();if(window.REL_PLAY.openPicker)window.REL_PLAY.openPicker();}});
+
+/* the presenter takes the camera by dragging, pinching or scrolling */
+function onManual(){if(!S||S.cam==='free')return;S.cam='free';$('#cine-auto').classList.add('on');showControls();}
+
+/* ── controls show on any input and hide after 2.5 s while playing ── */
+let idleT=0;
+function showControls(){if(!S)return;body.classList.remove('idle');clearTimeout(idleT);
+  idleT=setTimeout(()=>{if(S&&!S.paused&&S.phase!=='end'&&!$('#cine-cogp').classList.contains('open'))body.classList.add('idle');},2500);}
+['pointermove','pointerdown','wheel'].forEach(ev=>addEventListener(ev,()=>{if(S)showControls();},{passive:true}));
+
+/* ── keys (ui.js steps aside while Play is active) ── */
+document.addEventListener('keydown',e=>{if(!S)return;showControls();
+  if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&e.key!=='Escape')return;
+  const k=e.key;let used=true;
+  if(k===' '||k==='Spacebar')setPaused(!S.paused&&S.phase!=='end');
+  else if(k==='ArrowLeft'||k==='PageUp')step(-1);
+  else if(k==='ArrowRight'||k==='PageDown')step(1);
+  else if(k==='ArrowUp')speed(1);else if(k==='ArrowDown')speed(-1);
+  else if(k==='Escape'){if(S.paused||S.phase==='end')exit();else setPaused(true);}
+  else used=false;
+  if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>{if(!used&&h.key&&h.key(e,S))used=true;});
+  if(used)e.preventDefault();});
+
+/* leaving full screen from the browser, or hiding the tab, pauses */
+document.addEventListener('fullscreenchange',()=>{if(S&&!document.fullscreenElement&&S.fs){S.fs=false;setPaused(true);}});
+document.addEventListener('visibilitychange',()=>{if(S&&document.hidden)setPaused(true);});
+
+/* star labels: whoever is speaking now, flashing on with the strike and fading with the heat */
+function labelList(){if(!S||SET.labels==='off')return [];
+  if(SET.labels==='cast')return [...S.cast].sort((a,b)=>V[b].w-V[a].w).slice(0,24);
+  if(S.cur<0)return [];const s=D.spans[S.idx[S.cur]],out=[{i:s[0],hi:1}];for(const o of C.others(D,S.idx[S.cur]).slice(0,4))out.push(o);
+  return S.t-S.lastFireT<2.5?out:[];}
+
+window.REL_PLAY={start,exit,active,countFor,SET,
+  debug:()=>S?{k:S.k,cur:S.cur,n:S.n,t:+S.tBase.toFixed(2),paused:S.paused,phase:S.phase,speed:C.SPEEDS[S.speed],factor:+S.factor.toFixed(3),cam:S.cam,
+    live:FX.stats().live,bloom:FX.stats().bloom,frameMs:FX.stats().frameMs,cast:S.cast.length}:null,
+  _state:()=>S,_hooks:{setPaused,step,speed,showControls,drawDensity,syncBar}};
+})();
 
 </script>
 </body>
