@@ -146,8 +146,9 @@ Results:
 
 ### Captions and labels (cog)
 
-- **Captions** (lower third): Off · **Names** ("Jesus → Simon Peter") · **Names + reference** (default) · Names + reference + excerpt.
-  - The excerpt option carries the existing Tyndale caveat and stays off by default until Tyndale approves.
+- **Captions** (lower third): Off · Names ("Jesus → Simon Peter") · Names + reference · **Names + reference + excerpt** (default).
+  - Excerpts are **on by default** (Nathaniel, 2026-11-30). The site is an unlisted, noindex demo, not a public publication, and this view is also meant to be shown to Tyndale. The excerpt is the existing ~16-word NLT quotation for that speech, ending in "…" when the speech runs longer, so it never reads as the whole speech.
+  - The caption carries the same small credit as the verse pop-up: "NLT © Tyndale House Foundation".
   - Captions appear only when the next speech is at least ~0.6 s of screen time away (at high speed they would be unreadable). Otherwise the caption shows the **current book and chapter**.
 - **Star labels:** Off · **Speaking now** (default: labels flash on with the strike and fade with the heat) · Whole cast.
 
@@ -158,7 +159,7 @@ Results:
 
 | Setting | Options (default **bold**) |
 |---|---|
-| Captions | Off · Names · **Names + reference** · + Excerpt |
+| Captions | Off · Names · Names + reference · **+ Excerpt** |
 | Star labels | Off · **Speaking now** · Whole cast |
 | Arrangement | **Keep places** · Gather the cast |
 | Colour | **Voices** · Spheres · Heat |
@@ -257,7 +258,7 @@ Opening such a link shows the scope's first frame paused, with a big ▶. Browse
 - No change to how exploration mode looks or behaves.
 - Mobile works (portrait cinema mode with smaller captions), but tuning is for 16:9 laptop and projector.
 - The Tyndale NLT API ends 1 Jan 2027. Play mode doesn't depend on it.
-- Excerpts in captions remain subject to the README's Tyndale permission note.
+- Excerpts are fine for the unlisted demo and for showing Tyndale. The README's permission note still applies before the link is promoted publicly.
 - David Joel Hamilton attribution is unaffected (play mode doesn't show sphere teaching).
 
 ## Left to the builder
