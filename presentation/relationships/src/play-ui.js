@@ -154,7 +154,7 @@ document.addEventListener('keydown',e=>{if(!S)return;showControls();
   else if(k==='ArrowLeft'||k==='PageUp')step(-1);
   else if(k==='ArrowRight'||k==='PageDown')step(1);
   else if(k==='ArrowUp')speed(1);else if(k==='ArrowDown')speed(-1);
-  else if(k==='Escape'){if(S.paused||S.phase==='end')exit();else setPaused(true);}
+  else if(k==='Escape'){if(cogp.classList.contains('open'))toggleCog(false);else if(S.paused||S.phase==='end')exit();else setPaused(true);}
   else used=false;
   if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>{if(!used&&h.key&&h.key(e,S))used=true;});
   if(used)e.preventDefault();});
@@ -222,7 +222,57 @@ const fromHash=C.parsePlayHash(D,location.hash);
 if(fromHash){const o=fromHash;try{history.replaceState(history.state,'',location.pathname+location.search);}catch(e){}
   setTimeout(()=>{if(start(o.scope,{speed:o.s,cap:o.cap,at:o.at,paused:true,gather:!!o.g}))return;openPicker();},400);}
 
-window.REL_PLAY={start,exit,active,countFor,SET,openPicker,hits,writePlayHash,
+/* ── the cog: every setting applies live ── */
+const COG=[
+  ['cap','Captions',[[0,'Off'],[1,'Names'],[2,'Names + reference'],[3,'+ Excerpt']]],
+  ['labels','Star labels',[['off','Off'],['speaking','Speaking now'],['cast','Whole cast']]],
+  ['arr','Arrangement',[['keep','Keep places'],['gather','Gather the cast']]],
+  ['colour','Colour',[['voices','Voices'],['spheres','Spheres'],['heat','Heat']]],
+  ['glow','Afterglow',[['short','Short'],['medium','Medium'],['permanent','Permanent']]],
+  ['camera','Camera',[['auto','Auto'],['free','Free']]],
+  ['speed','Speed',C.SPEEDS.map((s,i)=>[i,(s===.5?'½':s)+'×'])],
+  ['filters','Filters',[['apply','Apply current filters'],['ignore','Ignore filters']]]];
+const cogp=$('#cine-cogp');
+const gatherOK=()=>S&&S.kind!=='all'&&S.kind!=='testament';
+function renderCog(){if(!S)return;cogp.innerHTML=COG.map(([k,label,opts])=>{const cur=k==='speed'?S.speed:SET[k];
+  return `<div class="cg"><h6>${label}</h6><div class="seg">${opts.map(([v,t])=>{const dis=k==='arr'&&v==='gather'&&!gatherOK();
+    return `<button data-cg="${k}" data-v="${v}" class="${String(v)===String(cur)?'on':''}"${dis?' disabled title="The cast here is the whole map"':''}>${t}</button>`;}).join('')}</div></div>`;}).join('')+
+  `<div class="cg-note" id="cg-note"></div>`;}
+function setOpt(k,v){if(!S)return;
+  if(k==='speed'){S.speed=+v;}
+  else if(k==='cap'){SET.cap=+v;S.capKey='';}
+  else if(k==='arr'){if(v==='gather'&&!gatherOK())return;SET.arr=v;}
+  else if(k==='colour'){SET.colour=v;R.setColourMode(v);}
+  else if(k==='camera'){SET.camera=v;S.cam=v;S.dir.reset();$('#cine-auto').classList.remove('on');}
+  else if(k==='filters'){const old=SET.filters;SET.filters=v;const at=Math.max(0,S.cur),sp=C.SPEEDS[S.speed];
+    if(!start(S.scope,{speed:sp,at,cap:SET.cap})){SET.filters=old;renderCog();$('#cg-note').textContent=NOMATCH;return;}S.phase='play';}
+  else SET[k]=v;
+  if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>h.setting&&h.setting(S,k,v));
+  renderCog();writePlayHash();showControls();}
+cogp.addEventListener('click',e=>{const b=e.target.closest('[data-cg]');if(b&&!b.disabled)setOpt(b.dataset.cg,b.dataset.v);});
+function toggleCog(open){const o=open??!cogp.classList.contains('open');if(o)renderCog();cogp.classList.toggle('open',o);showControls();}
+$('#cine-cog').onclick=()=>toggleCog();
+addEventListener('pointerdown',e=>{if(cogp.classList.contains('open')&&!e.target.closest('#cine-cogp,#cine-cog'))toggleCog(false);});
+
+/* ── captions: names, reference and the NLT excerpt, only when the next speech is ≥ 0.6 s away;
+   otherwise the current book and chapter ── */
+function syncCaption(){if(!S)return;const cap=$('#cine-cap');
+  if(!SET.cap||S.cur<0||S.phase!=='play'){if(S.capKey!=='none'){S.capKey='none';cap.style.opacity='0';}return;}
+  const si=S.idx[S.cur],gap=S.cur+1<S.n?(S.starts[S.cur+1]-S.starts[S.cur])/(S.factor*C.SPEEDS[S.speed]):Infinity;
+  const slow=gap>=.6,key=S.cur+'|'+SET.cap+'|'+slow;if(key===S.capKey)return;S.capKey=key;
+  let c;if(slow)c=C.caption(D,si,SET.cap);else{const s=D.spans[si];c={who:`${B[s[2]].n} ${parseInt(s[3],10)}`,ref:'',ex:''};}
+  cap.querySelector('.who').textContent=c.who;cap.querySelector('.ref').textContent=c.ref;
+  cap.querySelector('.ex').textContent=c.ex?`“${c.ex}”`:'';cap.classList.toggle('ex-on',!!c.ex);cap.style.opacity='1';}
+window.PLAY_HOOKS.push({frame:()=>syncCaption(),start:()=>{if(S){S.capKey='';}$('#cine-cap').style.opacity='0';if(cogp.classList.contains('open'))renderCog();},
+  exit:()=>{toggleCog(false);body.classList.remove('idle');},
+  key:(e,s)=>{const k=e.key;
+    if(k==='c'||k==='C'){setOpt('cap',(SET.cap+1)%4);return true;}
+    if(k==='g'||k==='G'){if(gatherOK())setOpt('arr',SET.arr==='gather'?'keep':'gather');return true;}
+    if(k==='h'||k==='H'){if(SET.colour==='heat')setOpt('colour',s.prevColour||'voices');else{s.prevColour=SET.colour;setOpt('colour','heat');}return true;}
+    if(k===','){toggleCog();return true;}
+    return false;}});
+
+window.REL_PLAY={start,exit,active,countFor,SET,openPicker,hits,writePlayHash,toggleCog,
   debug:()=>S?{k:S.k,cur:S.cur,n:S.n,t:+S.tBase.toFixed(2),paused:S.paused,phase:S.phase,speed:C.SPEEDS[S.speed],factor:+S.factor.toFixed(3),cam:S.cam,
     live:FX.stats().live,bloom:FX.stats().bloom,frameMs:FX.stats().frameMs,cast:S.cast.length}:null,
   _state:()=>S,_hooks:{setPaused,step,speed,showControls,drawDensity,syncBar}};

@@ -457,3 +457,13 @@ body.cinema.idle{cursor:none}
 .playrow{margin:-6px 0 18px}
 .btn.play-link{border-color:rgba(70,217,160,.5);color:var(--acc)}
 @media (max-width:600px){.pp-big{grid-template-columns:1fr 1fr 1fr}.pp-big button{font-size:13px;padding:10px}#play-picker header span{font-size:24px}}
+
+/* ── Play settings (cog) ── */
+#cine-cogp .cg{margin-bottom:12px}
+#cine-cogp h6{font:700 10.5px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin-bottom:6px}
+#cine-cogp .seg{display:flex;flex-wrap:wrap;gap:4px;background:none;padding:0;margin:0;border-radius:0}
+#cine-cogp .seg button{flex:none;height:auto;white-space:nowrap;padding:6px 10px;border-radius:999px;border:1px solid var(--line);font:700 12px var(--sans);color:var(--ink-2)}
+#cine-cogp .seg button.on{background:var(--acc);border-color:var(--acc);color:#0C1412}
+#cine-cogp .seg button:disabled{opacity:.35;cursor:not-allowed}
+#cine-cogp .cg-note{font:600 12px var(--sans);color:var(--god)}
+#cine-cogp .cg-note:empty{display:none}
