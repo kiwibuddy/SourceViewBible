@@ -17,7 +17,7 @@ const SET={cap:3,labels:'speaking',arr:'keep',colour:'voices',glow:'medium',came
 let S=null;   // the current run
 const active=()=>!!S;
 
-function filterNow(){return SET.filters==='apply'?{okV:UI.okV,sph:UI.st.sph}:null;}
+function filterNow(){return SET.filters==='apply'?{okV:UI.okV,sph:UI.st.sph,books:UI.bookScope?UI.bookScope():null}:null;}
 function countFor(scope){return C.scopeSpans(D,scope,filterNow()).length;}
 
 /* ── start and exit ── */
@@ -41,14 +41,17 @@ function start(scope,opts={}){
   R.setFocus(-1);R.setSizeOverride(null);R.setNodeTargets(nt);R.setEdgeTargets(new Float32Array(D.pairs.length),true);R.setPulseEdges([]);
   R.setColourMode(SET.colour);FX.clear();FX.bloomReset();FX.setBloom(true);R.setDrift(true);
   R.labelsFor(labelList);
+  /* restart on the same speech: if it is in the new list it stays the current one; otherwise the next one fires next */
+  if(opts.atSpan!==undefined){const j=C.seekSpan(idx,opts.atSpan);opts.at=idx[j]===opts.atSpan?j+1:j;}
   if(opts.at>0){const a=Math.min(n-1,opts.at);S.mem.scrubTo(a);S.k=a;S.cur=a-1;S.tBase=starts[a];}
+  if(opts.restart)S.phase='play';
   R.onFrame(frame);R.onManualCamera(onManual);
   /* opening beat: frame the whole cast once, show the title card */
   const f=castFrame();R.setCamTarget(f.t,f.r);
   $('#cine-title h2').textContent=C.scopeTitle(D,scope);
   $('#cine-title p').textContent=`${fmt(n)} conversation${n>1?'s':''} · ${fmt(S.cast.length)} voices · in Bible order`;
   $('#cine-end').classList.remove('on');$('#cine-auto').classList.remove('on');
-  $('#cine-big').classList.toggle('on',S.paused);
+  $('#cine-big').classList.toggle('on',S.paused&&!opts.restart);S.titleOn=null;
   drawDensity();syncBar();showControls();
   if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>h.start&&h.start(S,opts));
   return true;}
@@ -81,7 +84,8 @@ function fireAt(k,t){const si=S.idx[k],h=S.mem.fire(k),c=colourOf(si),rate=S.fac
   if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(x=>x.fire&&x.fire(S,k,t));}
 function frame(dt,t){if(!S)return;S.t=t;FX.update(t);
   if(S.t0<0)S.t0=t;
-  if(S.phase==='intro'){if(S.paused)S.t0=t-1;const a=t-S.t0;  /* a paused opening (from a link) holds on the title card */$('#cine-title').classList.toggle('on',a>.4&&a<2.1);if(a>=2.5&&!S.paused)S.phase='play';}
+  if(S.phase==='intro'){if(S.paused)S.t0=t-1;const a=t-S.t0;  /* a paused opening (from a link) holds on the title card */if(a>=2.5&&!S.paused)S.phase='play';}
+  {const a=t-S.t0,on=S.phase==='intro'&&a>.4&&a<2.1;if(on!==S.titleOn){S.titleOn=on;$('#cine-title').classList.toggle('on',on);}}
   if(S.phase==='play'&&!S.paused&&!S.scrubbing){S.tBase+=dt*S.factor*C.SPEEDS[S.speed];
     while(S.k<S.n&&S.starts[S.k]<=S.tBase)fireAt(S.k++,t);
     if(S.k>=S.n&&S.tBase>=S.starts[S.n])end();}
@@ -160,7 +164,7 @@ document.addEventListener('keydown',e=>{if(!S)return;showControls();
   if(used)e.preventDefault();});
 
 /* leaving full screen from the browser, or hiding the tab, pauses */
-document.addEventListener('fullscreenchange',()=>{if(S&&!document.fullscreenElement&&S.fs){S.fs=false;setPaused(true);}});
+document.addEventListener('fullscreenchange',()=>{if(S&&!document.fullscreenElement){S.fs=false;setPaused(true);}});
 document.addEventListener('visibilitychange',()=>{if(S&&document.hidden)setPaused(true);});
 
 /* star labels: whoever is speaking now, flashing on with the strike and fading with the heat */
@@ -244,8 +248,10 @@ function setOpt(k,v){if(!S)return;
   else if(k==='arr'){if(v==='gather'&&!gatherOK())return;SET.arr=v;}
   else if(k==='colour'){SET.colour=v;R.setColourMode(v);}
   else if(k==='camera'){SET.camera=v;S.cam=v;S.dir.reset();$('#cine-auto').classList.remove('on');}
-  else if(k==='filters'){const old=SET.filters;SET.filters=v;const at=Math.max(0,S.cur),sp=C.SPEEDS[S.speed];
-    if(!start(S.scope,{speed:sp,at,cap:SET.cap})){SET.filters=old;renderCog();$('#cg-note').textContent=NOMATCH;return;}S.phase='play';}
+  else if(k==='filters'){const old=SET.filters;SET.filters=v;
+    /* carry the current speech (not its position) into the new list, and keep pause, camera and gather as they are */
+    const o={speed:C.SPEEDS[S.speed],cap:SET.cap,atSpan:S.idx[Math.max(0,S.cur)],paused:S.paused,restart:true};
+    if(!start(S.scope,o)){SET.filters=old;renderCog();$('#cg-note').textContent=NOMATCH;return;}}
   else SET[k]=v;
   if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>h.setting&&h.setting(S,k,v));
   renderCog();writePlayHash();showControls();}
@@ -287,11 +293,12 @@ function stepTween(s,t){const w=s.tween;if(!w)return;if(w.t0<0)w.t0=t;const e=ea
   for(let j=0;j<a.length;j++)a[j]=w.from[j]+(w.to[j]-w.from[j])*e;
   if(e>=1){s.tween=null;R.setPositions(w.on?a:null);}else R.setPositions(a);}
 window.PLAY_HOOKS.push({
-  start:(s,opts)=>{s.gathered=false;s.gatherTo=null;if((opts.gather||SET.arr==='gather')&&gatherOK())gather(s,true);},
+  start:(s,opts)=>{s.gathered=false;s.gatherTo=null;if((opts.gather||SET.arr==='gather')&&gatherOK())gather(s,true);
+    else if(R.pos.some((x,j)=>x!==Math.fround(ORIG[j])))s.tween={from:R.pos.slice(),to:ORIG,t0:-1,on:false};},
   setting:(s,k,v)=>{if(k==='arr')gather(s,v==='gather');},
   frame:(s,dt,t)=>stepTween(s,t),
   stop:(s,restore)=>{if(!s.gathered&&!s.tween){return;}
-    if(!restore){R.setPositions(null);return;}
+    if(!restore)return;   /* restarting: the next run tweens from wherever the stars are */
     /* leaving Play: slide the cast home over 1.2 s, then hand the map back untouched */
     s.posHandled=true;const from=R.pos.slice();let t0=-1;
     const go=now=>{if(t0<0)t0=now;const e=ease(Math.min(1,(now-t0)/1200)),a=new Float32Array(ORIG.length);

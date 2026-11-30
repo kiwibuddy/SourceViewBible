@@ -12,7 +12,7 @@ export const realData = () => real || (real = JSON.parse(readFileSync(join(HERE,
 
 const z = () => [0, 0, 0, 0, 0, 0, 0];
 const sph = (k, n) => { const a = z(); a[k] = n; return a; };
-const voice = (id, n, r, w, s, p) => ({ id, n, r, w, sph: s, books: [], p });
+const voice = (id, n, r, w, s, p, g = 'U') => ({ id, n, r, w, g, sph: s, books: [], p });
 
 export const fixture = () => ({
   books: [
@@ -23,7 +23,7 @@ export const fixture = () => ({
   spheres: ['family', 'economics', 'government', 'religion', 'education', 'communication', 'celebration'],
   voices: [
     voice(10, 'God', 'god', 900, sph(3, 9), [0, 0.9, 0]),
-    voice(11, 'Moses', 'lead', 500, sph(2, 5), [0.4, 0.1, 0]),
+    voice(11, 'Moses', 'lead', 500, sph(2, 5), [0.4, 0.1, 0], 'M'),
     voice(12, 'Aaron', 'support', 80, z(), [0.5, -0.2, 0.1]),
     voice(13, 'Pharaoh', 'support', 60, sph(1, 4), [-0.5, -0.3, 0]),
     voice(14, 'Jesus', 'lead', 700, sph(0, 1), [0, -0.6, 0.4]),

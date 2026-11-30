@@ -25,6 +25,7 @@ function inScope(D,scope,si,NT0){const s=D.spans[si];
     default:return false;}}
 function passes(D,si,filter){if(!filter)return true;const s=D.spans[si];
   let ok=!!filter.okV[s[0]];if(!ok)for(const t of s[1])if(filter.okV[t]){ok=true;break;}
+  if(ok&&filter.books)ok=filter.books.has(s[2]);   /* book and testament filters: where the speech is, as threads do */
   if(ok&&filter.sph&&filter.sph.size)ok=filter.sph.has(speechSphere(D,si));
   return ok;}
 function scopeSpans(D,scope,filter){const NT0=nt0(D),out=[];
@@ -55,7 +56,9 @@ function speechSphere(D,si){const s=D.spans[si];
 /* ── captions ── */
 function caption(D,si,level){const out={who:'',ref:'',ex:''};if(!level)return out;const s=D.spans[si],V=D.voices,o=others(D,si);
   const spk=s[0]>=0?V[s[0]].n:'Someone';
-  out.who=o.length?`${spk} → ${o.slice(0,2).map(t=>V[t].n).join(', ')}${o.length>2?' +'+(o.length-2):''}`:`${spk} · to no one named`;
+  /* a speech whose only listener is its speaker is self-address, not "no one named" */
+  const self=s[0]>=0&&s[1].includes(s[0]),selfTo=self?({M:'to himself',F:'to herself'}[V[s[0]].g]||'to self'):'';
+  out.who=o.length?`${spk} → ${o.slice(0,2).map(t=>V[t].n).join(', ')}${o.length>2?' +'+(o.length-2):''}`:`${spk} · ${selfTo||'to no one named'}`;
   if(level>=2)out.ref=`${D.books[s[2]].n} ${s[3]}`;
   if(level>=3)out.ex=s[6]||'';
   return out;}
@@ -116,7 +119,10 @@ function createMemory(D,idx){const N=D.voices.length,E=D.pairs.length,PO=pairOf(
   M.count=i=>nCount[i];
   return M;}
 
-const API={SPEEDS,TARGET,AFTERGLOW,createMemory,scopeSpans,castOf,scopeTitle,scopeKind,baseDuration,baseStarts,defaultFactor,
+/* the position of speech si (or the next speech after it) in an ascending list of span indices */
+function seekSpan(idx,si){let lo=0,hi=idx.length;while(lo<hi){const m=(lo+hi)>>1;if(idx[m]<si)lo=m+1;else hi=m;}return Math.max(0,Math.min(idx.length-1,lo));}
+
+const API={SPEEDS,TARGET,AFTERGLOW,createMemory,seekSpan,scopeSpans,castOf,scopeTitle,scopeKind,baseDuration,baseStarts,defaultFactor,
   speechSphere,others,caption,density,ticks,parsePlayHash,playHash};
 if(typeof module==='object'&&module.exports)module.exports=API;else root.PLAY_CORE=API;
 })(typeof window!=='undefined'?window:globalThis);

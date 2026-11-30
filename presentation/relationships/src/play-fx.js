@@ -107,7 +107,8 @@ function targets(){renderer.getDrawingBufferSize(sz);const w=sz.x,h=sz.y,hw=Math
   else if(rtS.width!==w||rtS.height!==h){rtS.setSize(w,h);rtA.setSize(hw,hh);rtB.setSize(hw,hh);}}
 function pass(mat,target){quad.material=mat;renderer.setRenderTarget(target);renderer.clear();renderer.render(quadScene,quadCam);}
 function bloomRender(rnd,scn,cam){const now=performance.now();
-  if(lastFrame){ema+=(Math.min(200,now-lastFrame)-ema)*.1;slowFor=ema>22?slowFor+(now-lastFrame)/1000:0;}lastFrame=now;
+  /* a gap longer than 200 ms is a hidden tab or a stall, not a slow GPU: it never counts toward switching bloom off */
+  const gap=now-lastFrame;if(lastFrame&&gap<=200){ema+=(gap-ema)*.1;slowFor=ema>22?slowFor+gap/1000:0;}lastFrame=now;
   if(slowFor>=2){autoOff=true;setBloom(false);rnd.render(scn,cam);return;}
   targets();renderer.setRenderTarget(rtS);renderer.clear();renderer.render(scn,cam);
   brightMat.uniforms.tD.value=rtS.texture;pass(brightMat,rtA);
@@ -116,6 +117,7 @@ function bloomRender(rnd,scn,cam){const now=performance.now();
   compMat.uniforms.tS.value=rtS.texture;compMat.uniforms.tB.value=rtA.texture;pass(compMat,null);}
 function setBloom(on){if(on&&autoOff)return;bloomOn=!!on;lastFrame=0;slowFor=0;ema=16;R.setRenderHook(bloomOn?bloomRender:null);}
 const bloomReset=()=>{autoOff=false;};
+document.addEventListener('visibilitychange',()=>{lastFrame=0;});
 const stats=()=>({live:bolts.reduce((n,b)=>n+(b.on?1:0),0),pool:BN,bloom:autoOff?'auto-off':bloomOn,frameMs:+ema.toFixed(1)});
 
 window.PLAY_FX={fire,ring,ripple,clear,update,stats,setBloom,bloomReset};

@@ -113,7 +113,6 @@ test('caption', () => {
   assert.deepEqual(C.caption(D, 0, 1), { who: 'God → Moses', ref: '', ex: '' });
   assert.deepEqual(C.caption(D, 4, 2), { who: 'Moses → God, Aaron +1', ref: 'Exodus 6:1-3', ex: '' });
   assert.equal(C.caption(D, 3, 1).who, 'Pharaoh · to no one named');
-  assert.equal(C.caption(D, 2, 1).who, 'Moses · to no one named');
   assert.equal(C.caption(D, 0, 3).ex, 'Let there be light');
 });
 
@@ -229,4 +228,32 @@ test('memory: self-address ripples', () => {
   assert.deepEqual(r, { from: 1, to: [], edges: [], ripple: true });
   assert.equal(M.edgeHeat.reduce((a, b) => a + b, 0), 0);
   assert.equal(M.nodeHeat[1], 1);
+});
+
+/* ── final review fixes ── */
+test('caption: a self-addressed speech names the speaker as listener', () => {
+  const D = fixture();
+  assert.equal(C.caption(D, 2, 1).who, 'Moses · to himself');
+  D.voices[1].g = 'F';
+  assert.equal(C.caption(D, 2, 1).who, 'Moses · to herself');
+  D.voices[1].g = 'U';
+  assert.equal(C.caption(D, 2, 1).who, 'Moses · to self');
+  assert.equal(C.caption(D, 3, 1).who, 'Pharaoh · to no one named');
+});
+
+test('scopeSpans: the book filter limits speeches to the chosen books', () => {
+  const D = fixture(), f = all(D);
+  f.books = new Set([1]);
+  assert.deepEqual([...C.scopeSpans(D, { t: 'all' }, f)], [2, 3, 4, 5]);
+  f.books = null;
+  assert.equal(C.scopeSpans(D, { t: 'all' }, f).length, 8);
+});
+
+test('seekSpan: the same speech, or the next one, in a different list', () => {
+  const idx = Int32Array.from([2, 5, 9, 14]);
+  assert.equal(C.seekSpan(idx, 5), 1);
+  assert.equal(C.seekSpan(idx, 6), 2);
+  assert.equal(C.seekSpan(idx, 0), 0);
+  assert.equal(C.seekSpan(idx, 99), 3);
+  assert.equal(C.seekSpan(new Int32Array(0), 3), 0);
 });

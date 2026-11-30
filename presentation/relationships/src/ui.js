@@ -538,7 +538,7 @@ $('#btn-full').onclick=()=>{if(document.fullscreenElement)document.exitFullscree
 function showCast(mask){const nt=new Float32Array(V.length),et=new Float32Array(P.length),pulse=[];
   V.forEach((v,i)=>{nt[i]=mask[i]?1:.03;});P.forEach((p,e)=>{if(mask[p.a]&&mask[p.b]){et[e]=1;pulse.push(e);}});
   if(S.setNodeTargets){S.setFocus(-1);S.setNodeTargets(nt);S.setEdgeTargets(et);S.setPulseEdges(pulse.sort((a,b)=>pw(b)-pw(a)));}}
-window.REL_UI={get st(){return st;},okV,okE,apply,closePanel,showCast,writeHash,readHash};
+window.REL_UI={get st(){return st;},okV,okE,apply,closePanel,showCast,writeHash,readHash,bookScope};
 
 /* ── start ── */
 $('#intro-sub').textContent=`${fmt(M.speakers)} speakers · ${fmt(M.pairs)} relationships · ${fmt(M.speeches)} speeches`;
