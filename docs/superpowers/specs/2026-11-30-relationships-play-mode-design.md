@@ -227,11 +227,22 @@ Opening such a link shows the scope's first frame paused, with a big ▶. Browse
   - strikes shorten to about 0.3 s, and the pool recycles the oldest bolt first;
   - heat and memory still count every speech, so the picture stays accurate even when not every bolt is drawn.
 
-**Open: where each speech's sphere comes from** (see the question to Nathaniel).
+**Decided: each speech's own sphere (Nathaniel, 2026-11-30).**
 
-- Spheres are currently stored only as totals per voice and per pair.
-- `build_data.py` reads each speech's sphere (`s["spheres"]`) but doesn't write it out.
-- This affects three things: Spheres colouring for bolts, the density bar's tint, and filtering a run by sphere.
+- `build_data.py` already computes each speech's sphere word counts (`sph`) and discards them. It will write them out as an 8th field on each `spans` row: the 7 sphere word counts, or the index of the dominant sphere if size matters.
+- Bolts in Spheres colour, the density bar's tint and sphere filtering then use the speech's own sphere.
+- Stories go into the same pipeline: `build_data.py` (or a helper it calls) reads `SegmentTitles.json`.
+- **Nathaniel runs the rebuild on his Mac**, where the database lives:
+
+  ```
+  python3 tools/build_data.py
+  node tools/layout.mjs
+  python3 build.py
+  ```
+
+- **`layout.mjs` must be re-run after every `build_data.py` run.** `build_data.py` rewrites `rel.json` without positions.
+- The builder can't run this pipeline in the cloud. Code changes there are checked by review plus a dry run against a hand-made sample, and the real check is Nathaniel's rebuild.
+- **Fallback:** if `spans` rows lack the 8th field (an old `rel.json`), play mode falls back to the pair's dominant sphere, so the page never breaks.
 
 ## Rendering notes (builder's latitude within these)
 
