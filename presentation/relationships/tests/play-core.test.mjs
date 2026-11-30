@@ -1,0 +1,163 @@
+// node --test tests/
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fixture, load, realData } from './fixture.mjs';
+
+const C = load('play-core.js');
+const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps, `${a} ≉ ${b}`);
+const all = (D) => ({ okV: new Uint8Array(D.voices.length).fill(1), sph: new Set() });
+
+test('baseDuration', () => {
+  near(C.baseDuration(0), 0.35);
+  near(C.baseDuration(4), 0.59);
+  near(C.baseDuration(11251), 2.2);
+});
+
+test('defaultFactor', () => {
+  near(C.defaultFactor(536, 'book'), 536 / 75);
+  assert.equal(C.defaultFactor(0.59, 'book'), 1);
+});
+
+test('baseStarts is cumulative with the total last', () => {
+  const D = fixture(), s = C.baseStarts(D, Int32Array.from([0, 1]));
+  assert.equal(s.length, 3);
+  near(s[1], 0.59);
+  near(s[2], 0.59 + 0.71);
+});
+
+test('scopeKind', () => {
+  assert.equal(C.scopeKind({ t: 'all' }), 'all');
+  assert.equal(C.scopeKind({ t: 'nt' }), 'testament');
+  assert.equal(C.scopeKind({ t: 'voice', v: 1 }), 'book');
+  assert.equal(C.scopeKind({ t: 'story', s: 0 }), 'story');
+});
+
+test('scopeSpans: fixture scopes', () => {
+  const D = fixture(), ids = (sc) => [...C.scopeSpans(D, sc, null)];
+  assert.deepEqual(ids({ t: 'ot' }), [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(ids({ t: 'nt' }), [6, 7]);
+  assert.deepEqual(ids({ t: 'book', b: 1 }), [2, 3, 4, 5]);
+  assert.deepEqual(ids({ t: 'story', s: 0 }), [0, 1]);
+  assert.deepEqual(ids({ t: 'voice', v: 4 }), [6, 7]);
+  assert.deepEqual(ids({ t: 'pair', v: 1, w: 3 }), [4, 5]);
+});
+
+test('scopeSpans: real Genesis', () => {
+  const D = realData(), idx = C.scopeSpans(D, { t: 'book', b: 0 }, null);
+  assert.equal(idx.length, 611);
+  assert.equal(C.castOf(D, idx).length, 103);
+});
+
+test('scopeSpans: real whole Bible and testaments', () => {
+  const D = realData(), n = (t) => C.scopeSpans(D, { t }, null);
+  assert.equal(n('all').length, 6485);
+  assert.equal(C.castOf(D, n('all')).length, 1230);
+  assert.equal(n('nt').length, 1790);
+  assert.equal(C.castOf(D, n('nt')).length, 317);
+  assert.equal(n('ot').length, 4695);
+});
+
+test('scopeSpans: filter can empty a scope', () => {
+  const D = fixture();
+  assert.equal(C.scopeSpans(D, { t: 'all' }, { okV: new Uint8Array(5), sph: new Set() }).length, 0);
+});
+
+test('scopeSpans: filter keeps a speech when only a listener matches', () => {
+  const D = fixture(), okV = new Uint8Array(5);
+  okV[2] = 1; // Aaron only ever listens (speech 4)
+  assert.deepEqual([...C.scopeSpans(D, { t: 'all' }, { okV, sph: new Set() })], [4]);
+});
+
+test('scopeSpans: sphere filter uses the speech’s own sphere', () => {
+  const D = fixture(), f = all(D);
+  f.sph = new Set([5]);
+  assert.deepEqual([...C.scopeSpans(D, { t: 'all' }, f)], [7]);
+});
+
+test('castOf is sorted and includes listeners', () => {
+  const D = fixture();
+  assert.deepEqual([...C.castOf(D, Int32Array.from([4]))], [0, 1, 2, 3]);
+});
+
+test('scopeTitle', () => {
+  const D = fixture();
+  assert.equal(C.scopeTitle(D, { t: 'all' }), 'Whole Bible');
+  assert.equal(C.scopeTitle(D, { t: 'ot' }), 'Old Testament');
+  assert.equal(C.scopeTitle(D, { t: 'book', b: 1 }), 'Exodus');
+  assert.equal(C.scopeTitle(D, { t: 'story', s: 1 }), 'Let My People Go');
+  assert.equal(C.scopeTitle(D, { t: 'pair', v: 1, w: 3 }), 'Moses ⇄ Pharaoh');
+});
+
+test('speechSphere: own field', () => {
+  const D = fixture();
+  assert.equal(C.speechSphere(D, 0), 3);
+  assert.equal(C.speechSphere(D, 6), -1);
+});
+
+test('speechSphere: fallback', () => {
+  const D = fixture();
+  assert.equal(C.speechSphere(D, 5), 1); // pair Moses–Pharaoh is mostly economics
+  D.spans[3].length = 7;                  // no listener, no field: the speaker's own sphere
+  assert.equal(C.speechSphere(D, 3), 1);
+});
+
+test('others drops the speaker', () => {
+  const D = fixture();
+  assert.deepEqual(C.others(D, 2), []);
+  assert.deepEqual(C.others(D, 4), [0, 2, 3]);
+});
+
+test('caption', () => {
+  const D = fixture();
+  assert.deepEqual(C.caption(D, 0, 0), { who: '', ref: '', ex: '' });
+  assert.deepEqual(C.caption(D, 0, 1), { who: 'God → Moses', ref: '', ex: '' });
+  assert.deepEqual(C.caption(D, 4, 2), { who: 'Moses → God, Aaron +1', ref: 'Exodus 6:1-3', ex: '' });
+  assert.equal(C.caption(D, 3, 1).who, 'Pharaoh · to no one named');
+  assert.equal(C.caption(D, 2, 1).who, 'Moses · to no one named');
+  assert.equal(C.caption(D, 0, 3).ex, 'Let there be light');
+});
+
+test('density', () => {
+  const D = fixture(), d = C.density(D, Int32Array.from([0, 1, 2, 3, 4, 5, 6, 7]), 4);
+  assert.equal(d.count.reduce((a, b) => a + b, 0), 8);
+  assert.deepEqual([...d.count], [2, 2, 2, 2]);
+  assert.equal(d.sph[0], 3);
+  assert.equal(d.sph[3], 5);
+});
+
+test('ticks: books across books, chapters within one', () => {
+  const D = fixture();
+  assert.deepEqual(C.ticks(D, Int32Array.from([0, 1, 2, 6])), [{ k: 0, label: 'Genesis' }, { k: 2, label: 'Exodus' }, { k: 3, label: 'Matthew' }]);
+  assert.deepEqual(C.ticks(D, Int32Array.from([0, 1])), [{ k: 0, label: '1' }, { k: 1, label: '2' }]);
+});
+
+test('parsePlayHash: good', () => {
+  const D = fixture();
+  assert.deepEqual(C.parsePlayHash(D, '#play=book:EXO&s=4&g=1&cap=2&at=5'), { scope: { t: 'book', b: 1 }, s: 4, g: 1, cap: 2, at: 5 });
+  assert.deepEqual(C.parsePlayHash(D, 'play=nt'), { scope: { t: 'nt' }, s: 1, g: 0, cap: 3, at: 0 });
+  assert.deepEqual(C.parsePlayHash(D, 'play=story:S002').scope, { t: 'story', s: 1 });
+  assert.deepEqual(C.parsePlayHash(D, 'play=pair:11.13').scope, { t: 'pair', v: 1, w: 3 });
+});
+
+test('parsePlayHash: bad input', () => {
+  const D = fixture();
+  assert.equal(C.parsePlayHash(D, 'play=book:XYZ'), null);
+  assert.equal(C.parsePlayHash(D, 'play=story:S999'), null);
+  assert.equal(C.parsePlayHash(D, 'play=voice:999'), null);
+  assert.equal(C.parsePlayHash(D, 'v=11'), null);
+  assert.equal(C.parsePlayHash(D, ''), null);
+  assert.equal(C.parsePlayHash(D, 'play=all&s=3').s, 4);
+  assert.equal(C.parsePlayHash(D, 'play=all&s=0.1').s, 0.5);
+  assert.equal(C.parsePlayHash(D, 'play=all&cap=9').cap, 3);
+  assert.equal(C.parsePlayHash(D, 'play=all&at=-4').at, 0);
+  assert.equal(C.parsePlayHash(D, 'play=all&s=abc').s, 1);
+});
+
+test('playHash round-trips every scope type', () => {
+  const D = fixture();
+  for (const scope of [{ t: 'all' }, { t: 'ot' }, { t: 'nt' }, { t: 'book', b: 2 }, { t: 'story', s: 0 }, { t: 'voice', v: 4 }, { t: 'pair', v: 1, w: 3 }]) {
+    assert.deepEqual(C.parsePlayHash(D, C.playHash(D, scope, {})).scope, scope);
+  }
+  assert.equal(C.playHash(D, { t: 'book', b: 0 }, { s: 2, g: 1, cap: 1, at: 7 }), 'play=book:GEN&s=2&g=1&cap=1&at=7');
+  assert.equal(C.playHash(D, { t: 'all' }, { s: 1, g: 0, cap: 3, at: 0 }), 'play=all');
+});

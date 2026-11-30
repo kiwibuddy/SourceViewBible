@@ -1,0 +1,96 @@
+/* SourceView Relationships · Play mode core (pure: no DOM, no three.js)
+   Scopes, cast, timing, heat and memory, captions, density, #play= links.
+   Exposes window.PLAY_CORE in the page and module.exports under Node (tests/). */
+(function(root){
+'use strict';
+
+const SPEEDS=[0.5,1,2,4,8];
+const TARGET={story:30,book:75,testament:120,all:180};
+const AFTERGLOW={short:1.0,medium:2.5,permanent:Infinity};
+
+const nt0=D=>{const i=D.books.findIndex(b=>b.t===1||b.t==='1');return i<0?D.books.length:i;};
+const argmax=a=>{let j=-1,m=0;for(let k=0;k<a.length;k++)if(a[k]>m){m=a[k];j=k;}return j;};
+const others=(D,si)=>{const s=D.spans[si];return s[1].filter(t=>t!==s[0]);};
+
+/* ── scopes ── */
+function inScope(D,scope,si,NT0){const s=D.spans[si];
+  switch(scope.t){
+    case 'all':return true;
+    case 'ot':return s[2]<NT0;
+    case 'nt':return s[2]>=NT0;
+    case 'book':return s[2]===scope.b;
+    case 'story':return !!D.spanStory&&D.spanStory[si]===scope.s;
+    case 'voice':return s[0]===scope.v||s[1].includes(scope.v);
+    case 'pair':return (s[0]===scope.v&&s[1].includes(scope.w))||(s[0]===scope.w&&s[1].includes(scope.v));
+    default:return false;}}
+function passes(D,si,filter){if(!filter)return true;const s=D.spans[si];
+  let ok=!!filter.okV[s[0]];if(!ok)for(const t of s[1])if(filter.okV[t]){ok=true;break;}
+  if(ok&&filter.sph&&filter.sph.size)ok=filter.sph.has(speechSphere(D,si));
+  return ok;}
+function scopeSpans(D,scope,filter){const NT0=nt0(D),out=[];
+  for(let si=0;si<D.spans.length;si++)if(inScope(D,scope,si,NT0)&&passes(D,si,filter))out.push(si);
+  return Int32Array.from(out);}
+function castOf(D,idx){const s=new Set();for(const si of idx){const sp=D.spans[si];if(sp[0]>=0)s.add(sp[0]);for(const t of sp[1])s.add(t);}
+  return Int32Array.from([...s].sort((a,b)=>a-b));}
+function scopeTitle(D,scope){switch(scope.t){
+  case 'all':return 'Whole Bible';case 'ot':return 'Old Testament';case 'nt':return 'New Testament';
+  case 'book':return D.books[scope.b].n;case 'story':return D.stories[scope.s].t;
+  case 'voice':return D.voices[scope.v].n;case 'pair':return `${D.voices[scope.v].n} ⇄ ${D.voices[scope.w].n}`;}return '';}
+function scopeKind(scope){return scope.t==='all'?'all':scope.t==='ot'||scope.t==='nt'?'testament':scope.t==='story'?'story':'book';}
+
+/* ── timing ── */
+const baseDuration=w=>Math.min(2.2,Math.max(0.35,0.35+0.12*Math.sqrt(w)));
+function baseStarts(D,idx){const out=new Float64Array(idx.length+1);
+  for(let k=0;k<idx.length;k++)out[k+1]=out[k]+baseDuration(D.spans[idx[k]][4]);return out;}
+const defaultFactor=(total,kind)=>Math.max(1,total/TARGET[kind]);
+
+/* ── spheres: the speech's own counts, else its pair's, else its speaker's ── */
+let pairCache=null,pairCacheD=null;
+function pairOf(D){if(pairCacheD!==D){pairCacheD=D;pairCache=new Map();D.pairs.forEach((p,e)=>{pairCache.set(p.a+'-'+p.b,e);pairCache.set(p.b+'-'+p.a,e);});}return pairCache;}
+function speechSphere(D,si){const s=D.spans[si];
+  if(s.length>7&&s[7])return argmax(s[7]);
+  const o=others(D,si);if(o.length){const e=pairOf(D).get(s[0]+'-'+o[0]);if(e!==undefined){const j=argmax(D.pairs[e].sph);if(j>=0)return j;}}
+  return s[0]>=0?argmax(D.voices[s[0]].sph):-1;}
+
+/* ── captions ── */
+function caption(D,si,level){const out={who:'',ref:'',ex:''};if(!level)return out;const s=D.spans[si],V=D.voices,o=others(D,si);
+  const spk=s[0]>=0?V[s[0]].n:'Someone';
+  out.who=o.length?`${spk} → ${o.slice(0,2).map(t=>V[t].n).join(', ')}${o.length>2?' +'+(o.length-2):''}`:`${spk} · to no one named`;
+  if(level>=2)out.ref=`${D.books[s[2]].n} ${s[3]}`;
+  if(level>=3)out.ex=s[6]||'';
+  return out;}
+
+/* ── the transport's density bar and ticks ── */
+function density(D,idx,bins){const count=new Uint16Array(bins),acc=Array.from({length:bins},()=>new Float64Array(7)),n=idx.length;
+  for(let k=0;k<n;k++){const b=Math.min(bins-1,Math.floor(k*bins/n)),s=D.spans[idx[k]];count[b]++;
+    if(s.length>7&&s[7])for(let j=0;j<7;j++)acc[b][j]+=s[7][j];else{const j=speechSphere(D,idx[k]);if(j>=0)acc[b][j]+=1;}}
+  return {count,sph:Int8Array.from(acc.map(argmax))};}
+function ticks(D,idx){const out=[];if(!idx.length)return out;const b0=D.spans[idx[0]][2];let multi=false;
+  for(const si of idx)if(D.spans[si][2]!==b0){multi=true;break;}
+  let last=null;for(let k=0;k<idx.length;k++){const s=D.spans[idx[k]],key=multi?s[2]:parseInt(s[3],10);
+    if(key!==last){out.push({k,label:multi?D.books[s[2]].n:String(key)});last=key;}}
+  return out;}
+
+/* ── links: #play=all|ot|nt|book:GEN|story:S001|voice:<id>|pair:<id>.<id>&s=&g=&cap=&at= ── */
+function snapSpeed(x){if(!(x>0))return 1;let best=1,bd=Infinity;for(const s of SPEEDS){const d=Math.abs(Math.log2(x)-Math.log2(s));if(d<bd-1e-9){bd=d;best=s;}}return best;}
+function parseScope(D,str){if(str==='all'||str==='ot'||str==='nt')return {t:str};
+  const m=/^(book|story|voice|pair):(.+)$/.exec(str||'');if(!m)return null;const [,t,v]=m;
+  const vid=id=>D.voices.findIndex(x=>String(x.id)===id);
+  if(t==='book'){const b=D.books.findIndex(x=>x.u===v.toUpperCase());return b<0?null:{t,b};}
+  if(t==='story'){const s=(D.stories||[]).findIndex(x=>x.id===v);return s<0?null:{t,s};}
+  if(t==='voice'){const i=vid(v);return i<0?null:{t,v:i};}
+  const [a,b]=v.split('.'),i=vid(a),j=vid(b||'');return i<0||j<0?null:{t,v:i,w:j};}
+function parsePlayHash(D,hashStr){const q=new URLSearchParams(String(hashStr||'').replace(/^#/,''));if(!q.has('play'))return null;
+  const scope=parseScope(D,q.get('play'));if(!scope)return null;
+  const num=(k,d)=>{const x=parseFloat(q.get(k));return Number.isFinite(x)?x:d;};
+  return {scope,s:snapSpeed(num('s',1)),g:num('g',0)?1:0,cap:Math.max(0,Math.min(3,Math.round(num('cap',3)))),at:Math.max(0,Math.floor(num('at',0)))};}
+function playHash(D,scope,opts){const o=opts||{};let p;
+  switch(scope.t){case 'book':p='book:'+D.books[scope.b].u;break;case 'story':p='story:'+D.stories[scope.s].id;break;
+    case 'voice':p='voice:'+D.voices[scope.v].id;break;case 'pair':p='pair:'+D.voices[scope.v].id+'.'+D.voices[scope.w].id;break;default:p=scope.t;}
+  let h='play='+p;if(o.s&&o.s!==1)h+='&s='+o.s;if(o.g)h+='&g=1';if(o.cap!==undefined&&o.cap!==3)h+='&cap='+o.cap;if(o.at)h+='&at='+o.at;
+  return h;}
+
+const API={SPEEDS,TARGET,AFTERGLOW,scopeSpans,castOf,scopeTitle,scopeKind,baseDuration,baseStarts,defaultFactor,
+  speechSphere,others,caption,density,ticks,parsePlayHash,playHash};
+if(typeof module==='object'&&module.exports)module.exports=API;else root.PLAY_CORE=API;
+})(typeof window!=='undefined'?window:globalThis);
