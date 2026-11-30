@@ -84,7 +84,39 @@ function update(t){let changed=false;
     if(f<0){rA[k]=0;rc=true;continue;}
     const e=1-Math.pow(1-f,3);rR[k]=r.r0+(r.r1-r.r0)*e;rA[k]=r.a*(1-f);for(let c=0;c<3;c++){rPos[k*3+c]=P[r.i*3+c];rC[k*3+c]=r.c[c];}rc=true;}
   if(rc){arPos.needsUpdate=arR.needsUpdate=arA.needsUpdate=arC.needsUpdate=true;}}
-const stats=()=>({live:bolts.reduce((n,b)=>n+(b.on?1:0),0),pool:BN});
+/* ── bloom (cinema only): scene → bright-pass at half res → 9-tap blur, horizontal then vertical →
+   added back at 0.9, clamped. Switches itself off for the rest of a run if frames stay slower than
+   22 ms for 2 s (weak GPUs, phones). ── */
+const renderer=R.three.renderer,quadCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1),quadScene=new THREE.Scene(),
+  quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2));quad.frustumCulled=false;quadScene.add(quad);
+const VQ=`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`;
+const brightMat=new THREE.ShaderMaterial({uniforms:{tD:{value:null}},vertexShader:VQ,depthTest:false,depthWrite:false,
+  fragmentShader:`uniform sampler2D tD;varying vec2 vUv;void main(){vec4 c=texture2D(tD,vUv);float l=dot(c.rgb,vec3(.2126,.7152,.0722));gl_FragColor=vec4(c.rgb*smoothstep(.6,.9,l),1.);}`});
+const blurMat=new THREE.ShaderMaterial({uniforms:{tD:{value:null},uDir:{value:new THREE.Vector2()}},vertexShader:VQ,depthTest:false,depthWrite:false,
+  fragmentShader:`uniform sampler2D tD;uniform vec2 uDir;varying vec2 vUv;void main(){
+    float w[5];w[0]=.227027;w[1]=.1945946;w[2]=.1216216;w[3]=.054054;w[4]=.016216;vec3 c=texture2D(tD,vUv).rgb*w[0];
+    for(int i=1;i<5;i++){c+=texture2D(tD,vUv+uDir*float(i)).rgb*w[i];c+=texture2D(tD,vUv-uDir*float(i)).rgb*w[i];}gl_FragColor=vec4(c,1.);}`});
+const compMat=new THREE.ShaderMaterial({uniforms:{tS:{value:null},tB:{value:null}},vertexShader:VQ,depthTest:false,depthWrite:false,transparent:true,
+  blending:THREE.NoBlending,
+  fragmentShader:`uniform sampler2D tS,tB;varying vec2 vUv;void main(){vec4 s=texture2D(tS,vUv);vec3 b=texture2D(tB,vUv).rgb*.9;
+    gl_FragColor=vec4(min(s.rgb+b,vec3(1.)),clamp(max(s.a,dot(b,vec3(.333))),0.,1.));}`});
+let rtS=null,rtA=null,rtB=null,bloomOn=false,autoOff=false,lastFrame=0,ema=16,slowFor=0;
+const sz=new THREE.Vector2();
+function targets(){renderer.getDrawingBufferSize(sz);const w=sz.x,h=sz.y,hw=Math.max(1,w>>1),hh=Math.max(1,h>>1);
+  if(!rtS){const o={depthBuffer:false};rtS=new THREE.WebGLRenderTarget(w,h,o);rtA=new THREE.WebGLRenderTarget(hw,hh,o);rtB=new THREE.WebGLRenderTarget(hw,hh,o);}
+  else if(rtS.width!==w||rtS.height!==h){rtS.setSize(w,h);rtA.setSize(hw,hh);rtB.setSize(hw,hh);}}
+function pass(mat,target){quad.material=mat;renderer.setRenderTarget(target);renderer.clear();renderer.render(quadScene,quadCam);}
+function bloomRender(rnd,scn,cam){const now=performance.now();
+  if(lastFrame){ema+=(Math.min(200,now-lastFrame)-ema)*.1;slowFor=ema>22?slowFor+(now-lastFrame)/1000:0;}lastFrame=now;
+  if(slowFor>=2){autoOff=true;setBloom(false);rnd.render(scn,cam);return;}
+  targets();renderer.setRenderTarget(rtS);renderer.clear();renderer.render(scn,cam);
+  brightMat.uniforms.tD.value=rtS.texture;pass(brightMat,rtA);
+  for(let k=0;k<2;k++){blurMat.uniforms.tD.value=rtA.texture;blurMat.uniforms.uDir.value.set(1/rtA.width,0);pass(blurMat,rtB);
+    blurMat.uniforms.tD.value=rtB.texture;blurMat.uniforms.uDir.value.set(0,1/rtA.height);pass(blurMat,rtA);}
+  compMat.uniforms.tS.value=rtS.texture;compMat.uniforms.tB.value=rtA.texture;pass(compMat,null);}
+function setBloom(on){if(on&&autoOff)return;bloomOn=!!on;lastFrame=0;slowFor=0;ema=16;R.setRenderHook(bloomOn?bloomRender:null);}
+const bloomReset=()=>{autoOff=false;};
+const stats=()=>({live:bolts.reduce((n,b)=>n+(b.on?1:0),0),pool:BN,bloom:autoOff?'auto-off':bloomOn,frameMs:+ema.toFixed(1)});
 
-window.PLAY_FX={fire,ring,ripple,clear,update,stats};
+window.PLAY_FX={fire,ring,ripple,clear,update,stats,setBloom,bloomReset};
 })();
