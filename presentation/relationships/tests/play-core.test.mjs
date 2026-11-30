@@ -257,3 +257,38 @@ test('seekSpan: the same speech, or the next one, in a different list', () => {
   assert.equal(C.seekSpan(idx, 99), 3);
   assert.equal(C.seekSpan(new Int32Array(0), 3), 0);
 });
+
+/* ── names that hold steady ── */
+const seenOf = (rows) => new Map(rows.map(([i, first, last]) => [i, { first, last }]));
+
+test('labelsFrom: a name holds at full strength, fades over the last 0.8 s, then goes', () => {
+  const s = seenOf([[7, 0, 10]]);
+  assert.deepEqual(C.labelsFrom(s, 12, 4, 10), [{ i: 7, op: 1 }]);
+  near(C.labelsFrom(s, 13.6, 4, 10)[0].op, 0.5);
+  assert.deepEqual(C.labelsFrom(s, 14.1, 4, 10), []);
+});
+
+test('labelsFrom: someone who keeps speaking never pulses (each speech extends the hold)', () => {
+  const s = seenOf([[0, 0, 0]]);
+  for (let t = 0; t <= 20; t += 0.3) { s.get(0).last = t; assert.equal(C.labelsFrom(s, t + 0.1, 4, 10)[0].op, 1); }
+});
+
+test('labelsFrom: order is by first appearance, so names do not reshuffle', () => {
+  const s = seenOf([[3, 1, 6], [9, 2, 9], [4, 0, 8]]);
+  assert.deepEqual(C.labelsFrom(s, 9.5, 4, 10).map((x) => x.i), [4, 3, 9]);
+});
+
+test('labelsFrom: over the cap, the most recent stay (still in first-appearance order)', () => {
+  const s = seenOf([[1, 0, 5], [2, 1, 9], [3, 2, 7], [4, 3, 8]]);
+  assert.deepEqual(C.labelsFrom(s, 9, 10, 2).map((x) => x.i), [2, 4]);
+});
+
+test('labelsFrom: over the cap, people who keep speaking hold their names over one-off voices', () => {
+  const s = seenOf([[1, 0, 8], [2, 1, 8.5], [3, 2, 9]]);
+  s.get(1).count = 12;                       // God, say: speaking again and again
+  assert.deepEqual(C.labelsFrom(s, 9, 10, 2).map((x) => x.i), [1, 3]);
+});
+
+test('NAME_HOLD: three timings', () => {
+  assert.deepEqual(C.NAME_HOLD, { short: 1.5, medium: 4, long: 10 });
+});

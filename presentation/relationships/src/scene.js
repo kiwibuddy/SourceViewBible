@@ -148,25 +148,27 @@ function refreshHi(){hiTarget.fill(0);if(R.focus>=0)hiTarget[R.focus]=1;if(hover
 /* ── labels: the biggest visible voices, or the focused voice and its partners, never overlapping ── */
 const labels=document.getElementById('labels'),pool=[];
 function labelEl(k){while(pool.length<=k){const d=document.createElement('div');d.className='lab';labels.appendChild(d);pool.push(d);}return pool[k];}
-let labelFn=null;R.labelsFor=fn=>{labelFn=fn;};
+let labelFn=null,labelExtras=true;R.labelsFor=fn=>{labelFn=fn;};
+/* Play turns off the zoom-in extra names (they come and go with the glow) and gives its names a steady strength */
+R.setLabelExtras=on=>{labelExtras=!!on;};
 const camD=new Float32Array(N),cand=[...Array(N).keys()];
 /* a star counts as visible for labels when it is shown or, in Play, when it is hot */
 const vis=i=>U.uHeatOn.value?Math.max(alpha[i],Math.min(1,heatN[i])):alpha[i];
 function drawLabels(){const base=labelFn?labelFn(hoverH):byWords.slice(0,16);project();const placed=[];let k=0;
-  const zoom=HOME_R()/C.r,extra=Math.round(Math.min(48,Math.max(0,(zoom-1.15)*16))),seen=new Set(base.map(it=>it.i!==undefined?it.i:it));
+  const zoom=HOME_R()/C.r,extra=labelExtras?Math.round(Math.min(48,Math.max(0,(zoom-1.15)*16))):0,seen=new Set(base.map(it=>it.i!==undefined?it.i:it));
   for(let i=0;i<N;i++)camD[i]=camera.position.distanceTo(tmp.set(pos[i*3],pos[i*3+1],pos[i*3+2]));
   let list=base;
   if(extra){const lod=U.uLod.value,sc=i=>size[i]*szAt(camD[i])*(lod>.5?revealAt(rank[i],camD[i]):1);
     const more=cand.filter(i=>!seen.has(i)&&vis(i)>.35&&sz[i]<=1&&sx[i]>(innerWidth<900?8:insL+12)&&sy[i]>(insT||60)+8&&sx[i]<innerWidth-(innerWidth<900?8:insR+12)-60&&sy[i]<innerHeight-(insB||0)-12).sort((a,b)=>sc(b)-sc(a)).slice(0,extra*3);
     list=base.concat(more.map(i=>({i,sm:1})));}
   const cap=26+extra;
-  for(const item of list){const i=item.i!==undefined?item.i:item;if(vis(i)<.35||sz[i]>1)continue;
+  for(const item of list){const i=item.i!==undefined?item.i:item,op=item.op;if((op!==undefined?op<.02:vis(i)<.35)||sz[i]>1)continue;
     const x=sx[i],y=sy[i];if(x<-50||y<-30||x>innerWidth+50||y>innerHeight+30)continue;
     const dist=camD[i],off=Math.min(75,size[i]*U.uScale.value*szAt(dist))*.45+8;
     const name=V[i].n,w=name.length*8.4+16;let lx=x+off;if(lx+w>innerWidth-6)lx=x-off-w+10;if(lx<4)lx=4;const rect=[lx,y-9,lx+w,y+9];
     if(placed.some(r=>!(rect[2]<r[0]||rect[0]>r[2]||rect[3]<r[1]||rect[1]>r[3])))continue;placed.push(rect);
     const el=labelEl(k++);if(el.textContent!==name)el.textContent=name;
-    el.className='lab'+(item.hi?' hi':item.sm?' sm':i===byWords[0]||rank[i]<.012?' big':'');el.style.opacity=String(Math.min(1,vis(i)*1.2)*Math.min(1,Math.max(0,U.uT.value-2.2)));
+    el.className='lab'+(item.hi?' hi':item.sm?' sm':i===byWords[0]||rank[i]<.012?' big':'');el.style.opacity=String((op!==undefined?op:Math.min(1,vis(i)*1.2))*Math.min(1,Math.max(0,U.uT.value-2.2)));
     el.style.transform=`translate(${lx.toFixed(1)}px,${(y-9).toFixed(1)}px)`;if(k>=cap)break;}
   for(let j=k;j<pool.length;j++)pool[j].style.opacity='0';}
 

@@ -122,7 +122,17 @@ function createMemory(D,idx){const N=D.voices.length,E=D.pairs.length,PO=pairOf(
 /* the position of speech si (or the next speech after it) in an ascending list of span indices */
 function seekSpan(idx,si){let lo=0,hi=idx.length;while(lo<hi){const m=(lo+hi)>>1;if(idx[m]<si)lo=m+1;else hi=m;}return Math.max(0,Math.min(idx.length-1,lo));}
 
-const API={SPEEDS,TARGET,AFTERGLOW,createMemory,seekSpan,scopeSpans,castOf,scopeTitle,scopeKind,baseDuration,baseStarts,defaultFactor,
+/* ── names that hold steady: seen maps a voice to {first, last} (screen seconds it first and last took part).
+   A name stays at full strength for `hold` seconds after it last took part, fades over the last 0.8 s, and
+   keeps the order it first appeared in, so names don't pulse or reshuffle. Over `max`, people who keep
+   speaking (count) stay first, then the most recent. ── */
+const NAME_HOLD={short:1.5,medium:4,long:10};
+function labelsFrom(seen,now,hold,max){const out=[];
+  for(const [i,e] of seen){const age=Math.max(0,now-e.last);if(age>hold)continue;out.push({i,first:e.first,last:e.last,n:e.count||1,op:Math.min(1,(hold-age)/.8)});}
+  let keep=out;if(out.length>max)keep=out.sort((a,b)=>b.n-a.n||b.last-a.last).slice(0,max);
+  return keep.sort((a,b)=>a.first-b.first||a.i-b.i).map(x=>({i:x.i,op:x.op}));}
+
+const API={SPEEDS,TARGET,AFTERGLOW,NAME_HOLD,labelsFrom,createMemory,seekSpan,scopeSpans,castOf,scopeTitle,scopeKind,baseDuration,baseStarts,defaultFactor,
   speechSphere,others,caption,density,ticks,parsePlayHash,playHash};
 if(typeof module==='object'&&module.exports)module.exports=API;else root.PLAY_CORE=API;
 })(typeof window!=='undefined'?window:globalThis);

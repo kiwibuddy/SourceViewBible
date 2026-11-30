@@ -12,7 +12,7 @@ const rgb=h=>[1,3,5].map(k=>parseInt(h.slice(k,k+2),16)/255);
 const fmt=n=>Math.round(n).toLocaleString('en-US');
 
 /* settings (the cog edits these; every change applies live) */
-const SET={music:'auto',style:'messages',cap:3,labels:'speaking',arr:'keep',colour:'voices',glow:'medium',camera:'auto',filters:'apply'};
+const SET={names:'medium',music:'auto',style:'messages',cap:3,labels:'speaking',arr:'keep',colour:'voices',glow:'medium',camera:'auto',filters:'apply'};
 
 let S=null;   // the current run
 const active=()=>!!S;
@@ -39,7 +39,7 @@ function start(scope,opts={}){
   const nt=new Float32Array(V.length);for(let i=0;i<V.length;i++)nt[i]=castMask[i]?.22:.04;
   R.setFocus(-1);R.setSizeOverride(null);R.setNodeTargets(nt);R.setEdgeTargets(new Float32Array(D.pairs.length),true);R.setPulseEdges([]);
   R.setColourMode(SET.colour);FX.clear();FX.bloomReset();FX.setBloom(true);R.setDrift(false);cineInsets();camInit();
-  R.labelsFor(labelList);
+  R.labelsFor(labelList);R.setLabelExtras(false);S.seen=new Map();
   /* restart on the same speech: if it is in the new list it stays the current one; otherwise the next one fires next */
   if(opts.atSpan!==undefined){const j=C.seekSpan(idx,opts.atSpan);opts.at=idx[j]===opts.atSpan?j+1:j;}
   if(opts.at>0){const a=Math.min(n-1,opts.at);S.mem.scrubTo(a);S.k=a;S.cur=a-1;S.tBase=starts[a];}
@@ -56,7 +56,7 @@ function start(scope,opts={}){
 function teardown(restore){if(!S)return;
   if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>h.stop&&h.stop(S,restore));
   R.onFrame(null);R.onManualCamera(null);FX.clear();FX.setBloom(false);R.setDrift(false);
-  if(restore){R.setHeat(null,null);R.setColourMode('voices');if(!S.posHandled)R.setPositions(null);R.labelsFor(S.prevLabels);}
+  if(restore){R.setLabelExtras(true);R.setHeat(null,null);R.setColourMode('voices');if(!S.posHandled)R.setPositions(null);R.labelsFor(S.prevLabels);}
   S=null;}
 function exit(opts={}){if(!S)return;const fired=S.mem.fired.slice(),wasFs=S.fs;
   teardown(true);
@@ -88,6 +88,8 @@ function fireAt(k,t){const si=S.idx[k],h=S.mem.fire(k),c=colourOf(si),rate=S.fac
   const s=D.spans[si],kind=h.ripple?(s[1].includes(s[0])?'self':'void'):'to';
   if(h.from>=0)FX.emit(SET.style,h.from,h.to,c,t,life,kind);
   S.cur=k;S.recent.push({k,t});S.lastFireT=t;
+  /* names hold steady: note when each voice in this speech last took part */
+  for(const i of [D.spans[si][0],...C.others(D,si)]){if(i<0)continue;const e=S.seen.get(i);if(e){e.last=t;e.count=(e.count||1)+1;}else S.seen.set(i,{first:t,last:t,count:1});}
   if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(x=>x.fire&&x.fire(S,k,t));}
 function frame(dt,t){if(!S)return;S.t=t;FX.update(t);
   if(S.t0<0)S.t0=t;
@@ -131,7 +133,7 @@ function setPaused(p){if(!S)return;S.paused=p;$('#cine-big').classList.remove('o
 function step(d){if(!S)return;const k=Math.max(0,Math.min(S.n-1,(S.cur<0?-1:S.cur)+d));if(k===S.cur&&S.cur>=0)return;
   S.phase='play';$('#cine-end').classList.remove('on');S.mem.scrubTo(k);S.recent=[];fireAt(k,S.t);S.k=k+1;S.tBase=S.starts[k];showControls();}
 function speed(d){if(!S)return;S.speed=Math.max(0,Math.min(C.SPEEDS.length-1,S.speed+d));showControls();}
-function scrubTo(k){S.mem.scrubTo(k);S.k=k;S.cur=k-1;S.tBase=S.starts[k];S.recent=[];FX.clear();if(S.phase!=='play'){S.phase='play';$('#cine-end').classList.remove('on');}}
+function scrubTo(k){S.mem.scrubTo(k);S.k=k;S.cur=k-1;S.tBase=S.starts[k];S.recent=[];S.seen.clear();FX.clear();if(S.phase!=='play'){S.phase='play';$('#cine-end').classList.remove('on');}}
 function replay(){const sc=S.scope;start(sc,{speed:C.SPEEDS[S.speed]});}
 function syncBar(){if(!S)return;const n=S.n,k=Math.max(0,S.cur);
   $('#cb-play').textContent=S.paused||S.phase==='end'?'▶':'❚❚';$('#cb-speed').textContent=(C.SPEEDS[S.speed]===.5?'½':C.SPEEDS[S.speed])+'×';
@@ -190,9 +192,10 @@ document.addEventListener('visibilitychange',()=>{if(S&&document.hidden)setPause
 
 /* star labels: whoever is speaking now, flashing on with the strike and fading with the heat */
 function labelList(){if(!S||SET.labels==='off')return [];
-  if(SET.labels==='cast')return [...S.cast].sort((a,b)=>V[b].w-V[a].w).slice(0,24);
-  if(S.cur<0)return [];const s=D.spans[S.idx[S.cur]],out=[{i:s[0],hi:1}];for(const o of C.others(D,S.idx[S.cur]).slice(0,4))out.push(o);
-  return S.t-S.lastFireT<2.5?out:[];}
+  if(SET.labels==='cast')return [...S.cast].sort((a,b)=>V[b].w-V[a].w).slice(0,24).map(i=>({i,op:1}));
+  const hold=C.NAME_HOLD[SET.names]||4;
+  for(const [i,e] of S.seen)if(S.t-e.last>hold+1)S.seen.delete(i);   /* forget names long gone */
+  return C.labelsFrom(S.seen,S.t,hold,10);}
 
 /* ── ways in: the scope picker, the ▶ Play button, P, search, panel links, #play= links ── */
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
@@ -253,6 +256,7 @@ const COG=[
   ['music','Music',[['auto','Auto'],['off','Off'],...(window.PLAY_MUSIC?PLAY_MUSIC.TRACKS.map(x=>[x.id,x.title]):[])]],
   ['cap','Captions',[[0,'Off'],[1,'Names'],[2,'Names + reference'],[3,'+ Excerpt']]],
   ['labels','Star labels',[['off','Off'],['speaking','Speaking now'],['cast','Whole cast']]],
+  ['names','Name hold',[['short','Short'],['medium','Medium'],['long','Long']]],
   ['arr','Arrangement',[['keep','Keep places'],['gather','Gather the cast']]],
   ['colour','Colour',[['voices','Voices'],['spheres','Spheres'],['heat','Heat']]],
   ['glow','Afterglow',[['short','Short'],['medium','Medium'],['permanent','Permanent']]],

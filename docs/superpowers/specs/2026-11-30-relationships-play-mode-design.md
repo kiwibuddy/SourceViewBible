@@ -188,6 +188,7 @@ Results:
 |---|---|
 | Captions | Off · Names · Names + reference · **+ Excerpt** |
 | Star labels | Off · **Speaking now** · Whole cast |
+| Name hold | Short (1.5 s) · **Medium (4 s)** · Long (10 s): how long a name stays after that person last took part (added 2026-12-01; names had pulsed) |
 | Arrangement | **Keep places** · Gather the cast |
 | Colour | **Voices** · Spheres · Heat |
 | Afterglow | Short · **Medium** · Permanent |

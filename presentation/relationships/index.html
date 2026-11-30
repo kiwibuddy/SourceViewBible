@@ -738,25 +738,27 @@ function refreshHi(){hiTarget.fill(0);if(R.focus>=0)hiTarget[R.focus]=1;if(hover
 /* ── labels: the biggest visible voices, or the focused voice and its partners, never overlapping ── */
 const labels=document.getElementById('labels'),pool=[];
 function labelEl(k){while(pool.length<=k){const d=document.createElement('div');d.className='lab';labels.appendChild(d);pool.push(d);}return pool[k];}
-let labelFn=null;R.labelsFor=fn=>{labelFn=fn;};
+let labelFn=null,labelExtras=true;R.labelsFor=fn=>{labelFn=fn;};
+/* Play turns off the zoom-in extra names (they come and go with the glow) and gives its names a steady strength */
+R.setLabelExtras=on=>{labelExtras=!!on;};
 const camD=new Float32Array(N),cand=[...Array(N).keys()];
 /* a star counts as visible for labels when it is shown or, in Play, when it is hot */
 const vis=i=>U.uHeatOn.value?Math.max(alpha[i],Math.min(1,heatN[i])):alpha[i];
 function drawLabels(){const base=labelFn?labelFn(hoverH):byWords.slice(0,16);project();const placed=[];let k=0;
-  const zoom=HOME_R()/C.r,extra=Math.round(Math.min(48,Math.max(0,(zoom-1.15)*16))),seen=new Set(base.map(it=>it.i!==undefined?it.i:it));
+  const zoom=HOME_R()/C.r,extra=labelExtras?Math.round(Math.min(48,Math.max(0,(zoom-1.15)*16))):0,seen=new Set(base.map(it=>it.i!==undefined?it.i:it));
   for(let i=0;i<N;i++)camD[i]=camera.position.distanceTo(tmp.set(pos[i*3],pos[i*3+1],pos[i*3+2]));
   let list=base;
   if(extra){const lod=U.uLod.value,sc=i=>size[i]*szAt(camD[i])*(lod>.5?revealAt(rank[i],camD[i]):1);
     const more=cand.filter(i=>!seen.has(i)&&vis(i)>.35&&sz[i]<=1&&sx[i]>(innerWidth<900?8:insL+12)&&sy[i]>(insT||60)+8&&sx[i]<innerWidth-(innerWidth<900?8:insR+12)-60&&sy[i]<innerHeight-(insB||0)-12).sort((a,b)=>sc(b)-sc(a)).slice(0,extra*3);
     list=base.concat(more.map(i=>({i,sm:1})));}
   const cap=26+extra;
-  for(const item of list){const i=item.i!==undefined?item.i:item;if(vis(i)<.35||sz[i]>1)continue;
+  for(const item of list){const i=item.i!==undefined?item.i:item,op=item.op;if((op!==undefined?op<.02:vis(i)<.35)||sz[i]>1)continue;
     const x=sx[i],y=sy[i];if(x<-50||y<-30||x>innerWidth+50||y>innerHeight+30)continue;
     const dist=camD[i],off=Math.min(75,size[i]*U.uScale.value*szAt(dist))*.45+8;
     const name=V[i].n,w=name.length*8.4+16;let lx=x+off;if(lx+w>innerWidth-6)lx=x-off-w+10;if(lx<4)lx=4;const rect=[lx,y-9,lx+w,y+9];
     if(placed.some(r=>!(rect[2]<r[0]||rect[0]>r[2]||rect[3]<r[1]||rect[1]>r[3])))continue;placed.push(rect);
     const el=labelEl(k++);if(el.textContent!==name)el.textContent=name;
-    el.className='lab'+(item.hi?' hi':item.sm?' sm':i===byWords[0]||rank[i]<.012?' big':'');el.style.opacity=String(Math.min(1,vis(i)*1.2)*Math.min(1,Math.max(0,U.uT.value-2.2)));
+    el.className='lab'+(item.hi?' hi':item.sm?' sm':i===byWords[0]||rank[i]<.012?' big':'');el.style.opacity=String((op!==undefined?op:Math.min(1,vis(i)*1.2))*Math.min(1,Math.max(0,U.uT.value-2.2)));
     el.style.transform=`translate(${lx.toFixed(1)}px,${(y-9).toFixed(1)}px)`;if(k>=cap)break;}
   for(let j=k;j<pool.length;j++)pool[j].style.opacity='0';}
 
@@ -1503,7 +1505,17 @@ function createMemory(D,idx){const N=D.voices.length,E=D.pairs.length,PO=pairOf(
 /* the position of speech si (or the next speech after it) in an ascending list of span indices */
 function seekSpan(idx,si){let lo=0,hi=idx.length;while(lo<hi){const m=(lo+hi)>>1;if(idx[m]<si)lo=m+1;else hi=m;}return Math.max(0,Math.min(idx.length-1,lo));}
 
-const API={SPEEDS,TARGET,AFTERGLOW,createMemory,seekSpan,scopeSpans,castOf,scopeTitle,scopeKind,baseDuration,baseStarts,defaultFactor,
+/* ── names that hold steady: seen maps a voice to {first, last} (screen seconds it first and last took part).
+   A name stays at full strength for `hold` seconds after it last took part, fades over the last 0.8 s, and
+   keeps the order it first appeared in, so names don't pulse or reshuffle. Over `max`, people who keep
+   speaking (count) stay first, then the most recent. ── */
+const NAME_HOLD={short:1.5,medium:4,long:10};
+function labelsFrom(seen,now,hold,max){const out=[];
+  for(const [i,e] of seen){const age=Math.max(0,now-e.last);if(age>hold)continue;out.push({i,first:e.first,last:e.last,n:e.count||1,op:Math.min(1,(hold-age)/.8)});}
+  let keep=out;if(out.length>max)keep=out.sort((a,b)=>b.n-a.n||b.last-a.last).slice(0,max);
+  return keep.sort((a,b)=>a.first-b.first||a.i-b.i).map(x=>({i:x.i,op:x.op}));}
+
+const API={SPEEDS,TARGET,AFTERGLOW,NAME_HOLD,labelsFrom,createMemory,seekSpan,scopeSpans,castOf,scopeTitle,scopeKind,baseDuration,baseStarts,defaultFactor,
   speechSphere,others,caption,density,ticks,parsePlayHash,playHash};
 if(typeof module==='object'&&module.exports)module.exports=API;else root.PLAY_CORE=API;
 })(typeof window!=='undefined'?window:globalThis);
@@ -1865,7 +1877,7 @@ const rgb=h=>[1,3,5].map(k=>parseInt(h.slice(k,k+2),16)/255);
 const fmt=n=>Math.round(n).toLocaleString('en-US');
 
 /* settings (the cog edits these; every change applies live) */
-const SET={music:'auto',style:'messages',cap:3,labels:'speaking',arr:'keep',colour:'voices',glow:'medium',camera:'auto',filters:'apply'};
+const SET={names:'medium',music:'auto',style:'messages',cap:3,labels:'speaking',arr:'keep',colour:'voices',glow:'medium',camera:'auto',filters:'apply'};
 
 let S=null;   // the current run
 const active=()=>!!S;
@@ -1892,7 +1904,7 @@ function start(scope,opts={}){
   const nt=new Float32Array(V.length);for(let i=0;i<V.length;i++)nt[i]=castMask[i]?.22:.04;
   R.setFocus(-1);R.setSizeOverride(null);R.setNodeTargets(nt);R.setEdgeTargets(new Float32Array(D.pairs.length),true);R.setPulseEdges([]);
   R.setColourMode(SET.colour);FX.clear();FX.bloomReset();FX.setBloom(true);R.setDrift(false);cineInsets();camInit();
-  R.labelsFor(labelList);
+  R.labelsFor(labelList);R.setLabelExtras(false);S.seen=new Map();
   /* restart on the same speech: if it is in the new list it stays the current one; otherwise the next one fires next */
   if(opts.atSpan!==undefined){const j=C.seekSpan(idx,opts.atSpan);opts.at=idx[j]===opts.atSpan?j+1:j;}
   if(opts.at>0){const a=Math.min(n-1,opts.at);S.mem.scrubTo(a);S.k=a;S.cur=a-1;S.tBase=starts[a];}
@@ -1909,7 +1921,7 @@ function start(scope,opts={}){
 function teardown(restore){if(!S)return;
   if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>h.stop&&h.stop(S,restore));
   R.onFrame(null);R.onManualCamera(null);FX.clear();FX.setBloom(false);R.setDrift(false);
-  if(restore){R.setHeat(null,null);R.setColourMode('voices');if(!S.posHandled)R.setPositions(null);R.labelsFor(S.prevLabels);}
+  if(restore){R.setLabelExtras(true);R.setHeat(null,null);R.setColourMode('voices');if(!S.posHandled)R.setPositions(null);R.labelsFor(S.prevLabels);}
   S=null;}
 function exit(opts={}){if(!S)return;const fired=S.mem.fired.slice(),wasFs=S.fs;
   teardown(true);
@@ -1941,6 +1953,8 @@ function fireAt(k,t){const si=S.idx[k],h=S.mem.fire(k),c=colourOf(si),rate=S.fac
   const s=D.spans[si],kind=h.ripple?(s[1].includes(s[0])?'self':'void'):'to';
   if(h.from>=0)FX.emit(SET.style,h.from,h.to,c,t,life,kind);
   S.cur=k;S.recent.push({k,t});S.lastFireT=t;
+  /* names hold steady: note when each voice in this speech last took part */
+  for(const i of [D.spans[si][0],...C.others(D,si)]){if(i<0)continue;const e=S.seen.get(i);if(e){e.last=t;e.count=(e.count||1)+1;}else S.seen.set(i,{first:t,last:t,count:1});}
   if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(x=>x.fire&&x.fire(S,k,t));}
 function frame(dt,t){if(!S)return;S.t=t;FX.update(t);
   if(S.t0<0)S.t0=t;
@@ -1984,7 +1998,7 @@ function setPaused(p){if(!S)return;S.paused=p;$('#cine-big').classList.remove('o
 function step(d){if(!S)return;const k=Math.max(0,Math.min(S.n-1,(S.cur<0?-1:S.cur)+d));if(k===S.cur&&S.cur>=0)return;
   S.phase='play';$('#cine-end').classList.remove('on');S.mem.scrubTo(k);S.recent=[];fireAt(k,S.t);S.k=k+1;S.tBase=S.starts[k];showControls();}
 function speed(d){if(!S)return;S.speed=Math.max(0,Math.min(C.SPEEDS.length-1,S.speed+d));showControls();}
-function scrubTo(k){S.mem.scrubTo(k);S.k=k;S.cur=k-1;S.tBase=S.starts[k];S.recent=[];FX.clear();if(S.phase!=='play'){S.phase='play';$('#cine-end').classList.remove('on');}}
+function scrubTo(k){S.mem.scrubTo(k);S.k=k;S.cur=k-1;S.tBase=S.starts[k];S.recent=[];S.seen.clear();FX.clear();if(S.phase!=='play'){S.phase='play';$('#cine-end').classList.remove('on');}}
 function replay(){const sc=S.scope;start(sc,{speed:C.SPEEDS[S.speed]});}
 function syncBar(){if(!S)return;const n=S.n,k=Math.max(0,S.cur);
   $('#cb-play').textContent=S.paused||S.phase==='end'?'▶':'❚❚';$('#cb-speed').textContent=(C.SPEEDS[S.speed]===.5?'½':C.SPEEDS[S.speed])+'×';
@@ -2043,9 +2057,10 @@ document.addEventListener('visibilitychange',()=>{if(S&&document.hidden)setPause
 
 /* star labels: whoever is speaking now, flashing on with the strike and fading with the heat */
 function labelList(){if(!S||SET.labels==='off')return [];
-  if(SET.labels==='cast')return [...S.cast].sort((a,b)=>V[b].w-V[a].w).slice(0,24);
-  if(S.cur<0)return [];const s=D.spans[S.idx[S.cur]],out=[{i:s[0],hi:1}];for(const o of C.others(D,S.idx[S.cur]).slice(0,4))out.push(o);
-  return S.t-S.lastFireT<2.5?out:[];}
+  if(SET.labels==='cast')return [...S.cast].sort((a,b)=>V[b].w-V[a].w).slice(0,24).map(i=>({i,op:1}));
+  const hold=C.NAME_HOLD[SET.names]||4;
+  for(const [i,e] of S.seen)if(S.t-e.last>hold+1)S.seen.delete(i);   /* forget names long gone */
+  return C.labelsFrom(S.seen,S.t,hold,10);}
 
 /* ── ways in: the scope picker, the ▶ Play button, P, search, panel links, #play= links ── */
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
@@ -2106,6 +2121,7 @@ const COG=[
   ['music','Music',[['auto','Auto'],['off','Off'],...(window.PLAY_MUSIC?PLAY_MUSIC.TRACKS.map(x=>[x.id,x.title]):[])]],
   ['cap','Captions',[[0,'Off'],[1,'Names'],[2,'Names + reference'],[3,'+ Excerpt']]],
   ['labels','Star labels',[['off','Off'],['speaking','Speaking now'],['cast','Whole cast']]],
+  ['names','Name hold',[['short','Short'],['medium','Medium'],['long','Long']]],
   ['arr','Arrangement',[['keep','Keep places'],['gather','Gather the cast']]],
   ['colour','Colour',[['voices','Voices'],['spheres','Spheres'],['heat','Heat']]],
   ['glow','Afterglow',[['short','Short'],['medium','Medium'],['permanent','Permanent']]],
