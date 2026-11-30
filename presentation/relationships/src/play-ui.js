@@ -53,9 +53,9 @@ function start(scope,opts={}){
   if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>h.start&&h.start(S,opts));
   return true;}
 function teardown(restore){if(!S)return;
-  if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>h.stop&&h.stop(S));
+  if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>h.stop&&h.stop(S,restore));
   R.onFrame(null);R.onManualCamera(null);FX.clear();FX.setBloom(false);R.setDrift(false);
-  if(restore){R.setHeat(null,null);R.setColourMode('voices');R.setPositions(null);R.labelsFor(S.prevLabels);}
+  if(restore){R.setHeat(null,null);R.setColourMode('voices');if(!S.posHandled)R.setPositions(null);R.labelsFor(S.prevLabels);}
   S=null;}
 function exit(opts={}){if(!S)return;const fired=S.mem.fired.slice(),wasFs=S.fs;
   teardown(true);
@@ -271,6 +271,33 @@ window.PLAY_HOOKS.push({frame:()=>syncCaption(),start:()=>{if(S){S.capKey='';}$(
     if(k==='h'||k==='H'){if(SET.colour==='heat')setOpt('colour',s.prevColour||'voices');else{s.prevColour=SET.colour;setOpt('colour','heat');}return true;}
     if(k===','){toggleCog();return true;}
     return false;}});
+
+/* ── gather the cast: the scope's cast slides into a compact arrangement of its own (1.2 s), and back ── */
+const ORIG=new Float32Array(V.length*3);V.forEach((v,i)=>ORIG.set(v.p,i*3));
+const ease=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+let outAnim=0;
+function gatheredPositions(s){const inC=s.castMask,edges=[];D.pairs.forEach((p,e)=>{if(inC[p.a]&&inC[p.b])edges.push(e);});
+  const L=DR.gatherLayout(D,s.cast,edges),out=ORIG.slice();s.cast.forEach((i,k)=>{out[i*3]=L[k*3];out[i*3+1]=L[k*3+1];out[i*3+2]=L[k*3+2];});return out;}
+function gather(s,on){if(!s)return;cancelAnimationFrame(outAnim);
+  if(on&&!gatherOK())on=false;
+  if(s.gathered===on)return;
+  s.tween={from:R.pos.slice(),to:on?(s.gatherTo||(s.gatherTo=gatheredPositions(s))):ORIG,t0:-1,on};
+  s.gathered=on;s.dir.reset();if(!on)s.gatherTo=null;}
+function stepTween(s,t){const w=s.tween;if(!w)return;if(w.t0<0)w.t0=t;const e=ease(Math.min(1,(t-w.t0)/1.2)),a=new Float32Array(ORIG.length);
+  for(let j=0;j<a.length;j++)a[j]=w.from[j]+(w.to[j]-w.from[j])*e;
+  if(e>=1){s.tween=null;R.setPositions(w.on?a:null);}else R.setPositions(a);}
+window.PLAY_HOOKS.push({
+  start:(s,opts)=>{s.gathered=false;s.gatherTo=null;if((opts.gather||SET.arr==='gather')&&gatherOK())gather(s,true);},
+  setting:(s,k,v)=>{if(k==='arr')gather(s,v==='gather');},
+  frame:(s,dt,t)=>stepTween(s,t),
+  stop:(s,restore)=>{if(!s.gathered&&!s.tween){return;}
+    if(!restore){R.setPositions(null);return;}
+    /* leaving Play: slide the cast home over 1.2 s, then hand the map back untouched */
+    s.posHandled=true;const from=R.pos.slice();let t0=-1;
+    const go=now=>{if(t0<0)t0=now;const e=ease(Math.min(1,(now-t0)/1200)),a=new Float32Array(ORIG.length);
+      for(let j=0;j<a.length;j++)a[j]=from[j]+(ORIG[j]-from[j])*e;
+      if(e>=1){R.setPositions(null);outAnim=0;}else{R.setPositions(a);outAnim=requestAnimationFrame(go);}};
+    outAnim=requestAnimationFrame(go);}});
 
 window.REL_PLAY={start,exit,active,countFor,SET,openPicker,hits,writePlayHash,toggleCog,
   debug:()=>S?{k:S.k,cur:S.cur,n:S.n,t:+S.tBase.toFixed(2),paused:S.paused,phase:S.phase,speed:C.SPEEDS[S.speed],factor:+S.factor.toFixed(3),cam:S.cam,

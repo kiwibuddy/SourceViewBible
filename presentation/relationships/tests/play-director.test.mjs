@@ -98,3 +98,16 @@ test('gather: 28 voices under 50 ms', () => {
   assert.ok(performance.now() - t0 < 50);
   assert.ok([...L].every(Number.isFinite));
 });
+
+test('gather: never spreads a cast that is already compact', () => {
+  const D = fixture();
+  D.voices.forEach((v, i) => { v.p = [0.05 * Math.cos(i), 0.05 * Math.sin(i), 0.02 * i]; });
+  const L = DR.gatherLayout(D, castAll, edgesAll), c = centroid(L, 5);
+  let real = 0, got = 0;
+  const rc = centroid(Float32Array.from(D.voices.flatMap((v) => v.p)), 5);
+  for (let i = 0; i < 5; i++) {
+    real = Math.max(real, Math.hypot(...D.voices[i].p.map((x, a) => x - rc[a])));
+    got = Math.max(got, Math.hypot(L[i * 3] - c[0], L[i * 3 + 1] - c[1], L[i * 3 + 2] - c[2]));
+  }
+  assert.ok(got <= real * 0.8 + 1e-6, `${got} > 0.8 × ${real}`);
+});

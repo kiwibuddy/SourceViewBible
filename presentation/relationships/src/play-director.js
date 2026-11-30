@@ -29,7 +29,7 @@ function createDirector(o){
 
 /* Gather: seed from the real positions shrunk toward the cast centroid (so God stays "above" if God was
    above), relax with repulsion plus springs along the cast's own threads, then centre on the real
-   centroid and scale to a compact radius. Deterministic: no randomness. */
+   centroid and scale to a compact radius (never wider than the cast already is). Deterministic: no randomness. */
 function gatherLayout(D,cast,edges,iters=400){const n=cast.length,L=new Float32Array(n*3);if(!n)return L;
   const c=[0,0,0];for(const i of cast)for(let a=0;a<3;a++)c[a]+=D.voices[i].p[a]/n;
   if(n===1){L.set(D.voices[cast[0]].p);return L;}
@@ -47,7 +47,9 @@ function gatherLayout(D,cast,edges,iters=400){const n=cast.length,L=new Float32A
     for(let k=0;k<n*3;k++){const step=Math.max(-0.05,Math.min(0.05,F[k]));P[k]+=step*cool;}}
   const m=[0,0,0];for(let k=0;k<n;k++)for(let a=0;a<3;a++)m[a]+=P[k*3+a]/n;
   let max=0;for(let k=0;k<n;k++)max=Math.max(max,Math.hypot(P[k*3]-m[0],P[k*3+1]-m[1],P[k*3+2]-m[2]));
-  const s=max>1e-9?Math.min(0.9,0.25+0.03*Math.sqrt(n))/max:1;
+  /* compact radius, but never wider than 80% of how spread the cast already is: gathering only ever pulls in */
+  let real=0;for(const i of cast)real=Math.max(real,Math.hypot(D.voices[i].p[0]-c[0],D.voices[i].p[1]-c[1],D.voices[i].p[2]-c[2]));
+  const s=max>1e-9?Math.min(0.9,0.25+0.03*Math.sqrt(n),0.8*real)/max:1;
   for(let k=0;k<n;k++)for(let a=0;a<3;a++)L[k*3+a]=c[a]+(P[k*3+a]-m[a])*s;
   return L;}
 
