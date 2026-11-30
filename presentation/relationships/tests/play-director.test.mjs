@@ -5,60 +5,15 @@ import { load } from './fixture.mjs';
 
 const DR = load('play-director.js');
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} ≉ ${b}`);
-const dir = () => DR.createDirector({ fov: 42, minR: 0.45, maxR: 2.75, margin: 1.35, hold: 1.2, inner: 0.7, change: 0.35 });
 const pts = (...ps) => ps.map(([p, w = 1]) => ({ p, w }));
 
-test('director: first call frames', () => {
-  const f = dir().update(pts([[0.2, 0, 0]], [[0.4, 0, 0]]), 0);
-  assert.equal(f.changed, true);
-  near(f.t[0], 0.3);
-});
 
-test('director: two close points push in', () => {
-  assert.equal(dir().update(pts([[0, 0, 0]], [[0.02, 0, 0]]), 0).r, 0.45);
-});
 
-test('director: far points pull out', () => {
-  assert.equal(dir().update(pts([[-1, 0, 0]], [[1, 0, 0]]), 0).r, 2.75);
-});
 
-test('director: spread is weighted', () => {
-  const without = dir().update(pts([[-0.4, 0, 0]], [[0.4, 0, 0]]), 0);
-  const withCentre = dir().update(pts([[-0.4, 0, 0], 1], [[0.4, 0, 0], 1], [[0, 0, 0], 0.25]), 0);
-  near(withCentre.t[0], 0);
-  near(without.r, 0.4 * 1.35 / Math.tan(21 * Math.PI / 180));
-  assert.ok(withCentre.r < without.r);
-});
 
-test('director: holds inside hysteresis', () => {
-  const d = dir();
-  d.update(pts([[0, 0, 0]], [[0.02, 0, 0]]), 0);
-  assert.equal(d.update(pts([[-1, 0, 0]], [[1, 0, 0]]), 0.5).changed, false); // too soon
-  const same = d.update(pts([[0.01, 0, 0]], [[0.03, 0, 0]]), 3);              // inside the inner 70%, same size
-  assert.equal(same.changed, false);
-  near(same.t[0], 0.01);
-});
 
-test('director: reframes after hold when a point leaves', () => {
-  const d = dir();
-  d.update(pts([[0, 0, 0]], [[0.02, 0, 0]]), 0);
-  const f = d.update(pts([[0.5, 0, 0]], [[0.52, 0, 0]]), 2);
-  assert.equal(f.changed, true);
-  near(f.t[0], 0.51);
-});
 
-test('director: reframes when the needed size changes by more than 35%', () => {
-  const d = dir();
-  d.update(pts([[-0.3, 0, 0]], [[0.3, 0, 0]]), 0);
-  assert.equal(d.update(pts([[-1, 0, 0]], [[1, 0, 0]]), 2).changed, true);
-});
 
-test('director: reset frames again at once', () => {
-  const d = dir();
-  d.update(pts([[0, 0, 0]], [[0.02, 0, 0]]), 0);
-  d.reset();
-  assert.equal(d.update(pts([[-1, 0, 0]], [[1, 0, 0]]), 0.1).changed, true);
-});
 
 /* ── Task 5: gather layout ── */
 import { fixture, realData } from './fixture.mjs';
@@ -136,20 +91,7 @@ test('broadsideTheta: a vertical exchange keeps the current angle', () => {
   assert.equal(DR.broadsideTheta([0, 0, 0], [0, 1, 0.001], 0.7), 0.7);
 });
 
-test('dolly: eases in 8% over a slow speech, none when speeches come fast', () => {
-  near(DR.dolly(0, 2, 1), 1);
-  near(DR.dolly(2, 2, 1), 0.92);
-  near(DR.dolly(5, 2, 1), 0.92);
-  near(DR.dolly(1, 2, 6), 1);
-  assert.ok(DR.dolly(1, 2, 1) < 1 && DR.dolly(1, 2, 1) > 0.92);
-});
 
-test('director: minSpread keeps a one-voice frame from diving in', () => {
-  const tight = DR.createDirector({ fov: 42, minR: 0.1, maxR: 2.75, margin: 1.15 }).update(pts([[0, 0, 0]]), 0).r;
-  const held = DR.createDirector({ fov: 42, minR: 0.1, maxR: 2.75, margin: 1.15, minSpread: 0.16 }).update(pts([[0, 0, 0]]), 0).r;
-  near(held, 0.16 * 1.15 / Math.tan(21 * Math.PI / 180));
-  assert.ok(held > tight);
-});
 
 /* ── keeping the exchange on screen ── */
 // a square 1000×1000 view, 90° vertical field (tan = 1), centred, no margins; camera at +z looking at the origin
@@ -180,9 +122,61 @@ test('fitDistance: never lets a point sit behind the camera', () => {
   assert.ok(fit([[0, 0, 3]]) >= 3.05 - 1e-9);
 });
 
-test('director: force re-frames at once, ignoring the hold', () => {
-  const d = dir();
-  d.update(pts([[0, 0, 0]], [[0.02, 0, 0]]), 0);
-  assert.equal(d.update(pts([[0.9, 0, 0]], [[1, 0, 0]]), 0.1).changed, false);
-  assert.equal(d.update(pts([[0.9, 0, 0]], [[1, 0, 0]]), 0.1, true).changed, true);
+
+/* ── the anticipating camera: springs and a look-ahead planner ── */
+test('spring: critically damped, settles without overshoot, starts gently', () => {
+  const s = { x: 0, v: 0 };
+  DR.spring(s, 1, 2, 0.016);
+  assert.ok(s.x < 0.002, 'first frame moves only a little (no jolt)');
+  let max = 0;
+  for (let i = 0; i < 600; i++) { DR.spring(s, 1, 2, 0.016); max = Math.max(max, s.x); }
+  assert.ok(max <= 1 + 1e-6, `overshot to ${max}`);
+  near(s.x, 1, 1e-3);
+});
+
+test('spring: a target that jumps mid-move keeps the velocity continuous', () => {
+  const s = { x: 0, v: 0 };
+  for (let i = 0; i < 30; i++) DR.spring(s, 1, 2, 0.016);
+  const v0 = s.v;
+  DR.spring(s, -1, 2, 0.016);
+  assert.ok(Math.abs(s.v - v0) < 0.2, 'no instant reversal');
+});
+
+test('leadWeight: upcoming ramps in, speaking is full, past fades out', () => {
+  near(DR.leadWeight(2, 1.8, 1.2), 0);
+  near(DR.leadWeight(0, 1.8, 1.2), 1);
+  near(DR.leadWeight(0.5, 1.8, 1.2), 1);     // full weight for the last 0.6 s, so the springs arrive in time
+  near(DR.leadWeight(1.2, 1.8, 1.2), 0.5);   // halfway through the ramp
+  // leadWeight(dt, lead, trail, endedAgo): endedAgo is how long ago the speech finished (≤ 0 while speaking)
+  near(DR.leadWeight(-3, 1.8, 1.2, -1), 1);
+  near(DR.leadWeight(-3, 1.8, 1.2, 2), 0);
+  assert.ok(DR.leadWeight(-3, 1.8, 1.2, 0.6) > 0.3 && DR.leadWeight(-3, 1.8, 1.2, 0.6) < 0.7);
+});
+
+/* plan: a fixture world where Moses↔God is near the top and Jesus is far below */
+const planView = { W: 1000, H: 800, cx: 500, cy: 300, left: 60, right: 60, top: 70, bottom: 260, fov: 42 };
+const planFor = (D, tb, spb = 1) => {
+  const idx = Int32Array.from([0, 1, 6]);           // God→Moses, Moses→God, then Jesus→Moses (far)
+  const starts = Float64Array.from([0, 1, 2, 3]);   // one base second each
+  const pos = Float32Array.from(D.voices.flatMap((v) => v.p));
+  return DR.plan(D, idx, starts, tb, spb, pos, planView, 0, 1.3, { lead: 1.8, trail: 1.2, minDist: 0.5, maxDist: 4 });
+};
+
+test('plan: settled on the current exchange when nothing is coming soon', () => {
+  const D = fixture(), p = planFor(D, 0.05, 4);      // a slow clock: the next speech is ~4 s away
+  assert.ok(p.center[1] > 0.3 && p.center[1] < 0.7); // between God (y .9) and Moses (y .1)
+});
+
+test('plan: the centre leans toward a far jump before it happens, and the frame widens', () => {
+  const D = fixture(), before = planFor(D, 1.0), close = planFor(D, 1.8), after = planFor(D, 4.5);
+  assert.ok(close.center[1] < before.center[1], 'moving down toward Jesus before he speaks');
+  assert.ok(close.dist > before.dist, 'easing out ahead of the jump');
+  assert.ok(close.jump > 0.3, 'knows a big jump is coming');
+  assert.ok(after.dist < close.dist, 'settles back in once the old exchange has faded');
+});
+
+test('plan: every weighted exchange near full weight fits on screen', () => {
+  const D = fixture(), p = planFor(D, 2.0);
+  const pts = [D.voices[4].p, D.voices[1].p];
+  assert.ok(p.dist >= DR.fitDistance(pts, p.center, 0, 1.3, planView) - 1e-9);
 });

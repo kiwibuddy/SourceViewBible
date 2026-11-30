@@ -1,32 +1,9 @@
 /* SourceView Relationships · Play mode director (pure: no DOM, no three.js)
-   createDirector: frames whoever is talking, with hysteresis so the camera never twitches.
+   plan + spring: the anticipating camera (see below).
    gatherLayout: a compact, deterministic arrangement of one scope's cast ("Gather the cast").
    Exposes window.PLAY_DIRECTOR in the page and module.exports under Node (tests/). */
 (function(root){
 'use strict';
-
-function createDirector(o){
-  const half=Math.tan((o.fov||42)*Math.PI/360),margin=o.margin||1.35,minSpread=o.minSpread||.08,hold=o.hold??1.2,inner=o.inner||0.7,change=o.change||0.35;
-  let cur=null,last=-Infinity;
-  const maxR=()=>typeof o.maxR==='function'?o.maxR():o.maxR;
-  function frame(points){let W=0;const c=[0,0,0];
-    for(const q of points){W+=q.w;for(let a=0;a<3;a++)c[a]+=q.p[a]*q.w;}
-    if(W<=0)return null;for(let a=0;a<3;a++)c[a]/=W;
-    let v=0;for(const q of points){const dx=q.p[0]-c[0],dy=q.p[1]-c[1],dz=q.p[2]-c[2];v+=q.w*(dx*dx+dy*dy+dz*dz);}
-    const spread=Math.max(minSpread,Math.sqrt(v/W));
-    return {t:c,r:Math.min(maxR(),Math.max(o.minR,spread*margin/half))};}
-  return {
-    update(points,tNow,force){const need=frame(points);if(!need)return cur?{t:cur.t,r:cur.r,changed:false}:{t:[0,0,0],r:maxR(),changed:false};
-      if(!cur){cur=need;last=tNow;return {t:cur.t,r:cur.r,changed:true};}
-      let go=false;
-      if(force)go=true;
-      else if(tNow-last>=hold){const lim=inner*cur.r*half;
-        for(const q of points){if(q.w<1)continue;const dx=q.p[0]-cur.t[0],dy=q.p[1]-cur.t[1],dz=q.p[2]-cur.t[2];
-          if(dx*dx+dy*dy+dz*dz>lim*lim){go=true;break;}}
-        if(!go&&Math.abs(need.r-cur.r)/cur.r>change)go=true;}
-      if(go){cur=need;last=tNow;}
-      return {t:cur.t,r:cur.r,changed:go};},
-    reset(){cur=null;last=-Infinity;}};}
 
 /* Gather: seed from the real positions shrunk toward the cast centroid (so God stays "above" if God was
    above), relax with repulsion plus springs along the cast's own threads, then centre on the real
@@ -61,9 +38,6 @@ function broadsideTheta(a,b,cur){const dx=b[0]-a[0],dz=b[2]-a[2],dy=b[1]-a[1],h=
   if(h<1e-9||h<.05*Math.hypot(dx,dy,dz))return cur;
   const th0=Math.atan2(-dz,dx),k=Math.round((cur-th0)/Math.PI),th=th0+k*Math.PI,d=th-cur;
   return cur+Math.max(-1.1,Math.min(1.1,d));}
-/* A slow push-in across a speech (8% closer by its end); none when speeches come 4 or more a second. */
-function dolly(elapsed,dur,rate){if(rate>=4)return 1;const x=Math.max(0,Math.min(1,elapsed/Math.max(.001,dur)));return 1-.08*x*x*(3-2*x);}
-
 /* The camera distance that keeps every point inside the safe part of the screen, for a camera orbiting the
    target t at angles (θ, φ) as scene.js places it (eye = t + d·(sinφ sinθ, cosφ, sinφ cosθ), looking at t,
    up = +y). view: W, H in px; (cx, cy) where t lands on screen; left/right/top/bottom: px kept clear
@@ -80,6 +54,43 @@ function fitDistance(points,t,th,ph,v){
     d=Math.max(d,z+.05,z+(x>0?x*f/R:-x*f/L),z+(y>0?y*f/T:-y*f/Bm));}
   return d;}
 
-const API={createDirector,gatherLayout,broadsideTheta,dolly,fitDistance};
+/* ── the anticipating camera ── */
+/* A critically damped spring, solved exactly for each step: it eases in and out, never overshoots from rest,
+   and keeps its velocity when the target moves, so a change of plan bends the path instead of jolting it. */
+function spring(s,target,w,dt){const e=s.x-target,a=s.v+w*e,k=Math.exp(-w*dt);
+  s.x=target+(e+a*dt)*k;s.v=(s.v-w*a*dt)*k;return s;}
+const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+/* How much one speech counts in the frame, by screen time: dt = seconds until it starts (> 0 upcoming);
+   endedAgo = seconds since it finished (≤ 0 while it's still speaking). Upcoming speeches ramp in over
+   `lead` and count fully for the last 0.6 s before they start; finished ones fade over `trail`. */
+function leadWeight(dt,lead,trail,endedAgo){const hold=.6;   /* full weight for the last 0.6 s: the springs need that long to arrive */
+  if(dt>0)return dt<=hold?1:1-smooth((dt-hold)/(lead-hold));
+  if(endedAgo===undefined||endedAgo<=0)return 1;return 1-smooth(endedAgo/trail);}
+/* Plan the shot at base time tb: the exchanges in the look-ahead window, weighted, give a centre (leaning
+   toward what's coming), a distance (wide enough for each exchange in proportion to its weight, so a far
+   jump eases the camera out before it happens and back in after), how big the coming jump is, and the
+   pair of points to view side-on. spb = screen seconds per base second. pos: live star positions. */
+function plan(D,idx,starts,tb,spb,pos,view,th,ph,o){const n=idx.length,lead=o.lead||1.8,trail=o.trail||1.2,minD=o.minDist||.5,maxD=o.maxDist||4,cap=o.maxSpeeches||160;
+  if(!n)return {center:[0,0,0],dist:maxD,jump:0,pair:null,k:-1};
+  let lo=0,hi=n;while(lo<hi){const m=(lo+hi)>>1;if(starts[m]<=tb)lo=m+1;else hi=m;}const k=lo-1;
+  const E=[];
+  for(let i=k+1;i<n;i++){const dt=(starts[i]-tb)*spb;if(dt>lead)break;E.push({i,w:leadWeight(dt,lead,trail),up:true});}
+  for(let i=Math.min(k,n-1);i>=0;i--){const ago=(tb-starts[i+1])*spb;if(ago>trail)break;E.push({i,w:leadWeight(-1,lead,trail,ago),up:false});}
+  let ent=E.filter(e=>e.w>1e-4);
+  if(!ent.length)ent=[{i:Math.max(0,Math.min(n-1,k)),w:1,up:false}];
+  if(ent.length>cap){const st=Math.ceil(ent.length/cap);ent=ent.filter((e,j)=>j%st===0||e.i===k);}
+  const P=i=>[pos[i*3],pos[i*3+1],pos[i*3+2]];
+  for(const e of ent){const s=D.spans[idx[e.i]],ids=[s[0],...s[1].filter(t=>t!==s[0])];e.pts=ids.map(P);
+    e.c=[0,1,2].map(a=>e.pts.reduce((q,p)=>q+p[a],0)/e.pts.length);}
+  let W=0;const c=[0,0,0];for(const e of ent){W+=e.w;for(let a=0;a<3;a++)c[a]+=e.c[a]*e.w;}for(let a=0;a<3;a++)c[a]/=W;
+  let dist=minD;for(const e of ent){const d=Math.max(minD,fitDistance(e.pts,c,th,ph,view));dist=Math.max(dist,minD+e.w*(d-minD));}
+  dist=Math.min(maxD,dist);
+  const cur=ent.find(e=>e.i===k)||ent.find(e=>!e.up)||ent[0];
+  let jump=0,best=null;
+  for(const e of ent)if(e.up){const j=e.w*Math.hypot(e.c[0]-cur.c[0],e.c[1]-cur.c[1],e.c[2]-cur.c[2]);if(j>jump){jump=j;best=e;}}
+  const pair=best&&jump>.25?[cur.c,best.c]:cur.pts.length>1?[cur.pts[0],cur.pts[1]]:null;
+  return {center:c,dist,jump,pair,k};}
+
+const API={gatherLayout,broadsideTheta,fitDistance,spring,leadWeight,plan};
 if(typeof module==='object'&&module.exports)module.exports=API;else root.PLAY_DIRECTOR=API;
 })(typeof window!=='undefined'?window:globalThis);

@@ -192,6 +192,9 @@ R.setColourMode=m=>{col.set(m==='spheres'?colSph:colRole);ng.getAttribute('aColo
 R.setCamTarget=(t,r,fast)=>{camSoft=true;camFast=!!fast;T.t.set(t[0],t[1],t[2]);T.r=r;};
 R.setDrift=(on,speed)=>{drift=on?(speed||.035):0;};
 R.getOrbit=()=>({th:T.th,ph:T.ph});
+/* Play's camera drives the view directly (its own springs do the smoothing), so current and target agree */
+R.camState=()=>({t:[C.t.x,C.t.y,C.t.z],r:C.r,th:C.th,ph:C.ph});
+R.driveCamera=(t,r,th,ph)=>{camSoft=false;C.t.set(t[0],t[1],t[2]);T.t.copy(C.t);C.r=T.r=r;C.th=T.th=th;C.ph=T.ph=Math.min(2.9,Math.max(.25,ph));};
 R.setOrbit=(th,ph)=>{if(th!=null)T.th=th;if(ph!=null)T.ph=Math.min(2.6,Math.max(.45,ph));};
 R.onManualCamera=fn=>{R._manual=fn;};
 R.onFrame=fn=>{frameFn=fn;};

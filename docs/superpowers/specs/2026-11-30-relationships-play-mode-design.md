@@ -110,13 +110,16 @@ The auto camera moves more in every style:
 - tighter framing that reacts sooner, with a minimum frame so self-talk doesn't dive onto one star
 - a slow 8% push-in across each speech when speeches come slower than 4 a second
 
-**Keeping every exchange on screen (added 2026-12-01).**
-- Every frame, the current speaker and listeners (or the whole gathered cast) are projected to the screen.
-- If one has left the safe area, the camera re-frames at once, ignoring the hold.
-- The camera distance is never less than what fits them all inside the safe area. That area is clear of the cog, the edges, and the captions and transport below, and it works at any screen shape.
-- On a long move, the camera also keeps its current view in frame, so it eases out, glides across and settles back in.
-- Upcoming and recent speeches only shape the frame when they're near the current exchange.
-- Cinema clears the hidden filter rail's sideways offset and shifts the picture above the captions.
+**The anticipating camera (replaces the first reactive fix, 2026-12-01).** The reactive version snapped and pumped, so it was replaced:
+- Each frame the camera plans from the speeches it knows are coming (`plan` in `play-director.js`).
+- **Weights:** upcoming exchanges ramp in over 1.8 s of screen time and count fully for the last 0.6 s before they start. Finished ones fade over 1.2 s.
+- **Where it looks:** the centre leans toward what's coming. The distance is wide enough for each exchange in proportion to its weight, so a far jump eases the camera out before it happens and back in afterwards.
+- **Tilt and turn:** big jumps tilt the view up to see across. The orbit turns part of the way to see the exchange, or the coming jump, side-on, and keeps a slow drift.
+- **Springs:** every move (centre, distance, turn, tilt) runs on critically damped springs, solved exactly, so moves ease in and out with no overshoot or snaps.
+- **Zoom angle:** zoom is planned for the angle actually on screen.
+- **Removed:** the per-speech push-in, the forced re-frames and the fast zoom-out.
+- **Measured at 60 fps:** speaker and listeners are fully on screen 100% of the time in Sodom & Gomorrah and Genesis, and 98% in Jeremiah, the jumpiest book.
+- **Cinema** still clears the hidden filter rail's sideways offset and keeps the picture above the captions.
 
 ### Timing
 

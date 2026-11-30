@@ -27,7 +27,6 @@ function start(scope,opts={}){
   if(S)teardown(false);
   const kind=C.scopeKind(scope),starts=C.baseStarts(D,idx),n=idx.length;
   S={scope,idx,n,kind,starts,factor:C.defaultFactor(starts[n],kind),cast:C.castOf(D,idx),mem:C.createMemory(D,idx),
-    dir:DR.createDirector({fov:42,minR:.4,maxR:R.HOME_R,margin:1.15,hold:.9,inner:.65,change:.22,minSpread:.16}),
     speed:Math.max(0,C.SPEEDS.indexOf(opts.speed||1)),k:0,cur:-1,tBase:0,t:0,phase:'intro',t0:-1,paused:!!opts.paused,
     cam:SET.camera,recent:[],scrubbing:false,fs:prev.fs,prevHash:prev.hash,prevLabels:prev.labels};
   if(opts.cap!==undefined)SET.cap=opts.cap;
@@ -39,7 +38,7 @@ function start(scope,opts={}){
   /* the cast waits faintly; everyone else nearly disappears; threads appear only as they fire */
   const nt=new Float32Array(V.length);for(let i=0;i<V.length;i++)nt[i]=castMask[i]?.22:.04;
   R.setFocus(-1);R.setSizeOverride(null);R.setNodeTargets(nt);R.setEdgeTargets(new Float32Array(D.pairs.length),true);R.setPulseEdges([]);
-  R.setColourMode(SET.colour);FX.clear();FX.bloomReset();FX.setBloom(true);R.setDrift(true,.085);cineInsets();
+  R.setColourMode(SET.colour);FX.clear();FX.bloomReset();FX.setBloom(true);R.setDrift(false);cineInsets();camInit();
   R.labelsFor(labelList);
   /* restart on the same speech: if it is in the new list it stays the current one; otherwise the next one fires next */
   if(opts.atSpan!==undefined){const j=C.seekSpan(idx,opts.atSpan);opts.at=idx[j]===opts.atSpan?j+1:j;}
@@ -47,7 +46,6 @@ function start(scope,opts={}){
   if(opts.restart)S.phase='play';
   R.onFrame(frame);R.onManualCamera(onManual);
   /* opening beat: frame the whole cast once, show the title card */
-  const f=castFrame();R.setCamTarget(f.t,f.r);
   $('#cine-title h2').textContent=C.scopeTitle(D,scope);
   $('#cine-title p').textContent=`${fmt(n)} conversation${n>1?'s':''} · ${fmt(S.cast.length)} voices · in Bible order`;
   $('#cine-end').classList.remove('on');$('#cine-auto').classList.remove('on');
@@ -79,15 +77,9 @@ function safeView(){const W=innerWidth,H=innerHeight,insB=Math.round(Math.min(H*
   return {W,H,cx:W/2,cy:H/2-insB/2,left:W*.06,right:W*.06,top:H*.09,bottom:insB+H*.02,fov:42,insB};}
 function cineInsets(){R.setInsets(0,0,safeView().insB,0);}
 addEventListener('resize',()=>{if(S)setTimeout(cineInsets,0);});
-const proj=new R.three.THREE.Vector3();
-function offScreen(points){const v=safeView(),cam=R.three.camera;
-  for(const p of points){proj.set(p[0],p[1],p[2]).project(cam);const x=(proj.x*.5+.5)*v.W,y=(-proj.y*.5+.5)*v.H;
-    if(proj.z>1||x<0||x>v.W||y<0||y>v.H-v.insB*.55)return true;}
-  return false;}
 /* frame a set of points: the director's centre, and a distance that fits them all on screen */
-function frameFor(points){const f=DR.createDirector({fov:42,minR:.45,maxR:R.HOME_R}).update(points.map(p=>({p,w:1})),0),o=R.getOrbit();
-  return {t:f.t,r:Math.max(f.r,DR.fitDistance(points,f.t,o.th,o.ph,safeView()))};}
-function castFrame(){return frameFor([...S.cast].map(pointOf));}
+function frameFor(points){const c=[0,1,2].map(a=>points.reduce((s,p)=>s+p[a],0)/points.length),th=S&&S.cs?S.cs.th.x:R.getOrbit().th,ph=S&&S.cs?S.cs.ph.x:1.28;   /* the angle actually on screen */
+  return {t:c,r:Math.max(.5,Math.min(R.HOME_R()*1.3,DR.fitDistance(points,c,th,ph,safeView())))};}
 function colourOf(si){const s=D.spans[si];
   if(SET.colour==='spheres'){const j=C.speechSphere(D,si);return rgb(j<0?'#AEBACB':SPH_COL[j]);}
   if(SET.colour==='heat')return [1,.97,.9];
@@ -106,44 +98,34 @@ function frame(dt,t){if(!S)return;S.t=t;FX.update(t);
     if(S.k>=S.n&&S.tBase>=S.starts[S.n])end();}
   S.mem.step(dt,C.AFTERGLOW[SET.glow],S.paused||S.phase==='end',t);R.setHeat(S.mem.nodeHeat,S.mem.edgeHeat);
   while(S.recent.length&&t-S.recent[0].t>3)S.recent.shift();
-  if(S.phase==='play'&&S.cam==='auto'&&S.cur>=0)direct(t);
+  if(S.cam==='auto')drive(dt,t);
   syncBar();
   if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>h.frame&&h.frame(S,dt,t));}
-function direct(t){const pts=[],add=(si,w)=>{const s=D.spans[si];pts.push({p:pointOf(s[0]),w});for(const o of C.others(D,si))pts.push({p:pointOf(o),w});};
-  if(S.gathered){for(const i of S.cast)pts.push({p:pointOf(i),w:1});}
-  else{/* the current exchange leads; what's next and what just happened only lean on the frame. Self-talk has
-         a single point, so it borrows the previous exchange for context instead of diving onto one star. */
-    add(S.idx[S.cur],1);if(S.cur>0&&!C.others(D,S.idx[S.cur]).length)add(S.idx[S.cur-1],.35);
-    /* nearby context only: a far-off next speech is reached by re-framing when it comes, not by holding wide */
-    const n0=pts.length,cx=[0,1,2].map(a=>pts.reduce((s,q)=>s+q.p[a],0)/n0),near=si=>{const s=D.spans[si];
-      return [s[0],...C.others(D,si)].every(i=>Math.hypot(R.pos[i*3]-cx[0],R.pos[i*3+1]-cx[1],R.pos[i*3+2]-cx[2])<.45);};
-    for(let j=1;j<=2&&S.cur+j<S.n;j++)if(near(S.idx[S.cur+j]))add(S.idx[S.cur+j],.3);
-    for(const r of S.recent)if(r.k!==S.cur&&near(S.idx[r.k]))add(S.idx[r.k],.12);}
-  /* who must be on screen: the current speaker and listeners (or the whole gathered cast). If any has left
-     the screen, re-frame now rather than waiting out the hold. */
-  const sp0=D.spans[S.idx[S.cur]],must=S.gathered?[...S.cast].map(pointOf):[sp0[0],...C.others(D,S.idx[S.cur])].map(pointOf);
-  const lost=!S.forceT||t-S.forceT>.35?offScreen(must):false;if(lost)S.forceT=t;
-  const f=S.dir.update(pts,t,lost);
-  if(f.changed){S.camT=f.t;S.camR=f.r;
-    /* turn to see the exchange side-on */
-    const sp=D.spans[S.idx[S.cur]],o=C.others(D,S.idx[S.cur]);
-    if(!S.gathered&&o.length)R.setOrbit(DR.broadsideTheta(pointOf(sp[0]),pointOf(o[0]),R.getOrbit().th),null);}
-  if(S.camT){/* a slow push-in while each speech plays, and a gentle tilt that keeps the depth visible */
-    const sp=D.spans[S.idx[S.cur]],rate=S.factor*C.SPEEDS[S.speed]/S.meanDur,dur=C.baseDuration(sp[4])/(S.factor*C.SPEEDS[S.speed]);
-    /* on a long move, keep where the camera is looking now in frame too, so it eases out, glides across and
-       settles back in, instead of panning across the map at close range */
-    const now=R.cam().t,far=Math.hypot(now[0]-S.camT[0],now[1]-S.camT[1],now[2]-S.camT[2])>.15;
-    const o=R.getOrbit(),need=DR.fitDistance(far?must.concat([now]):must,S.camT,o.th,o.ph,safeView()),want=S.camR*DR.dolly(t-S.lastFireT,dur,rate);
-    /* never closer than everyone needs; when the fit is what's pulling the camera back, catch up quickly */
-    R.setCamTarget(S.camT,Math.max(need,want),need>want&&need>R.cam().r);R.setOrbit(null,1.3+.2*Math.sin(t*.13));}}
-function end(){S.phase='end';const pts=[];for(let i=0;i<V.length;i++)if(S.mem.fired[i])pts.push(pointOf(i));
-  if(pts.length){const f=frameFor(pts);R.setCamTarget(f.t,f.r);}
+/* ── the camera: it plans ahead from the speeches it knows are coming (DR.plan) and moves on critically
+   damped springs, so it eases into every move, leans toward a far jump before it happens (easing out and
+   tilting up to see across), then settles back in. No snaps, no per-speech pumping. ── */
+function camInit(){const c=R.camState();S.cs={t:c.t.map(x=>({x,v:0})),r:{x:c.r,v:0},th:{x:c.th,v:0},ph:{x:c.ph,v:0}};S.thT=c.th;S.phT=1.28;S.pairKey='';}
+function drive(dt,t){if(!S.cs)camInit();const cs=S.cs,spb=1/(S.factor*C.SPEEDS[S.speed]);let tgt;
+  S.thT+=.045*dt;   /* a slow, steady orbit keeps the depth alive */
+  if(S.phase==='intro'||S.phase==='end'||S.gathered){
+    const pts=S.phase==='end'?V.map((v,i)=>i).filter(i=>S.mem.fired[i]).map(pointOf):[...S.cast].map(pointOf);
+    tgt=frameFor(pts.length?pts:[...S.cast].map(pointOf));S.phT=1.25;}
+  else{const p=DR.plan(D,S.idx,S.starts,S.tBase,spb,R.pos,safeView(),cs.th.x,cs.ph.x,{lead:1.8,trail:1.2,minDist:.5,maxDist:R.HOME_R()*1.3});
+    tgt={t:p.center,r:p.dist};
+    /* turn part of the way toward seeing the exchange, or the coming jump, side-on; only when that changes */
+    const key=p.k+'|'+(p.jump>.25?1:0);
+    if(p.pair&&key!==S.pairKey){S.pairKey=key;const b=DR.broadsideTheta(p.pair[0],p.pair[1],S.thT);S.thT+=(b-S.thT)*.5;}
+    S.phT=1.28+.1*Math.sin(t*.09)-.28*Math.min(1,p.jump/.8);}   /* tilt up to see across a big jump */
+  for(let a=0;a<3;a++)DR.spring(cs.t[a],tgt.t[a],1.6,dt);
+  DR.spring(cs.r,tgt.r,1.4,dt);DR.spring(cs.th,S.thT,.8,dt);DR.spring(cs.ph,S.phT,1,dt);
+  R.driveCamera(cs.t.map(s=>s.x),cs.r.x,cs.th.x,cs.ph.x);}
+function end(){S.phase='end';
   const ttl=C.scopeTitle(D,S.scope),eh=$('#cine-end h3');eh.textContent=`${ttl}: ${fmt(S.n)} conversation${S.n>1?'s':''}, ${fmt(S.cast.length)} voices`;eh.classList.toggle('long',ttl.length>22);
   $('#cine-end').classList.add('on');showControls();}
 
 /* ── transport ── */
 function setPaused(p){if(!S)return;S.paused=p;$('#cine-big').classList.remove('on');
-  if(!p){if(S.phase==='end'){replay();return;}if(S.cam==='free'&&SET.camera==='auto'){S.cam='auto';S.dir.reset();$('#cine-auto').classList.remove('on');}enterFull();}
+  if(!p){if(S.phase==='end'){replay();return;}if(S.cam==='free'&&SET.camera==='auto'){S.cam='auto';camInit();$('#cine-auto').classList.remove('on');}enterFull();}
   showControls();}
 function step(d){if(!S)return;const k=Math.max(0,Math.min(S.n-1,(S.cur<0?-1:S.cur)+d));if(k===S.cur&&S.cur>=0)return;
   S.phase='play';$('#cine-end').classList.remove('on');S.mem.scrubTo(k);S.recent=[];fireAt(k,S.t);S.k=k+1;S.tBase=S.starts[k];showControls();}
@@ -175,7 +157,7 @@ $('#cb-prev').onclick=()=>step(-1);$('#cb-next').onclick=()=>step(1);
 $('#cb-speed').onclick=()=>{if(S){S.speed=(S.speed+1)%C.SPEEDS.length;showControls();}};
 $('#cb-exit').onclick=()=>exit();
 $('#cine-big').onclick=()=>setPaused(false);
-$('#cine-auto').onclick=()=>{if(!S)return;S.cam='auto';S.dir.reset();$('#cine-auto').classList.remove('on');};
+$('#cine-auto').onclick=()=>{if(!S)return;S.cam='auto';camInit();$('#cine-auto').classList.remove('on');};
 $('#cine-end').addEventListener('click',e=>{const b=e.target.closest('[data-end]');if(!b||!S)return;const a=b.dataset.end;
   if(a==='again')replay();else if(a==='explore')exit({explore:true});else{exit();if(window.REL_PLAY.openPicker)window.REL_PLAY.openPicker();}});
 
@@ -286,7 +268,7 @@ function setOpt(k,v){if(!S)return;
   else if(k==='cap'){SET.cap=+v;S.capKey='';}
   else if(k==='arr'){if(v==='gather'&&!gatherOK())return;SET.arr=v;}
   else if(k==='colour'){SET.colour=v;R.setColourMode(v);}
-  else if(k==='camera'){SET.camera=v;S.cam=v;S.dir.reset();$('#cine-auto').classList.remove('on');}
+  else if(k==='camera'){SET.camera=v;S.cam=v;camInit();$('#cine-auto').classList.remove('on');}
   else if(k==='filters'){const old=SET.filters;SET.filters=v;
     /* carry the current speech (not its position) into the new list, and keep pause, camera and gather as they are */
     const o={speed:C.SPEEDS[S.speed],cap:SET.cap,atSpan:S.idx[Math.max(0,S.cur)],paused:S.paused,restart:true};
@@ -328,7 +310,7 @@ function gather(s,on){if(!s)return;cancelAnimationFrame(outAnim);
   if(on&&!gatherOK())on=false;
   if(s.gathered===on)return;
   s.tween={from:R.pos.slice(),to:on?(s.gatherTo||(s.gatherTo=gatheredPositions(s))):ORIG,t0:-1,on};
-  s.gathered=on;s.dir.reset();if(!on)s.gatherTo=null;}
+  s.gathered=on;if(!on)s.gatherTo=null;}
 function stepTween(s,t){const w=s.tween;if(!w)return;if(w.t0<0)w.t0=t;const e=ease(Math.min(1,(t-w.t0)/1.2)),a=new Float32Array(ORIG.length);
   for(let j=0;j<a.length;j++)a[j]=w.from[j]+(w.to[j]-w.from[j])*e;
   if(e>=1){s.tween=null;R.setPositions(w.on?a:null);}else R.setPositions(a);}
