@@ -59,3 +59,42 @@ test('director: reset frames again at once', () => {
   d.reset();
   assert.equal(d.update(pts([[-1, 0, 0]], [[1, 0, 0]]), 0.1).changed, true);
 });
+
+/* ── Task 5: gather layout ── */
+import { fixture, realData } from './fixture.mjs';
+const castAll = Int32Array.from([0, 1, 2, 3, 4]);
+const edgesAll = [0, 1, 2, 3, 4];
+const radius = (n) => Math.min(0.9, 0.25 + 0.03 * Math.sqrt(n));
+const centroid = (L, n) => [0, 1, 2].map((a) => { let s = 0; for (let i = 0; i < n; i++) s += L[i * 3 + a]; return s / n; });
+
+test('gather: deterministic', () => {
+  const D = fixture();
+  assert.deepEqual([...DR.gatherLayout(D, castAll, edgesAll)], [...DR.gatherLayout(D, castAll, edgesAll)]);
+});
+
+test('gather: fits radius', () => {
+  const D = fixture(), L = DR.gatherLayout(D, castAll, edgesAll), c = centroid(L, 5);
+  let max = 0;
+  for (let i = 0; i < 5; i++) max = Math.max(max, Math.hypot(L[i * 3] - c[0], L[i * 3 + 1] - c[1], L[i * 3 + 2] - c[2]));
+  assert.ok(max <= radius(5) + 1e-6, `${max} > ${radius(5)}`);
+  assert.ok(max > radius(5) * 0.5, 'should use the space it has');
+});
+
+test('gather: keeps orientation', () => {
+  const D = fixture(), L = DR.gatherLayout(D, castAll, edgesAll), c = centroid(L, 5);
+  assert.ok(L[0 * 3 + 1] > c[1], 'God was highest and should stay above the centroid');
+});
+
+test('gather: a single voice sits at its own place', () => {
+  const D = fixture(), L = DR.gatherLayout(D, Int32Array.from([1]), []);
+  assert.deepEqual([...L].map((x) => +x.toFixed(6)), D.voices[1].p);
+});
+
+test('gather: 28 voices under 50 ms', () => {
+  const D = realData(), cast = Int32Array.from({ length: 28 }, (_, i) => i), inC = new Set(cast);
+  const edges = D.pairs.map((p, e) => (inC.has(p.a) && inC.has(p.b) ? e : -1)).filter((e) => e >= 0);
+  const t0 = performance.now();
+  const L = DR.gatherLayout(D, cast, edges);
+  assert.ok(performance.now() - t0 < 50);
+  assert.ok([...L].every(Number.isFinite));
+});

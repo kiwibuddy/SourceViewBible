@@ -27,6 +27,30 @@ function createDirector(o){
       return {t:cur.t,r:cur.r,changed:go};},
     reset(){cur=null;last=-Infinity;}};}
 
-const API={createDirector};
+/* Gather: seed from the real positions shrunk toward the cast centroid (so God stays "above" if God was
+   above), relax with repulsion plus springs along the cast's own threads, then centre on the real
+   centroid and scale to a compact radius. Deterministic: no randomness. */
+function gatherLayout(D,cast,edges,iters=400){const n=cast.length,L=new Float32Array(n*3);if(!n)return L;
+  const c=[0,0,0];for(const i of cast)for(let a=0;a<3;a++)c[a]+=D.voices[i].p[a]/n;
+  if(n===1){L.set(D.voices[cast[0]].p);return L;}
+  const P=new Float64Array(n*3),slot=new Map();
+  cast.forEach((i,k)=>{slot.set(i,k);for(let a=0;a<3;a++)P[k*3+a]=c[a]+0.35*(D.voices[i].p[a]-c[a]);});
+  const springs=[];for(const e of edges){const p=D.pairs[e],x=slot.get(p.a),y=slot.get(p.b);if(x!==undefined&&y!==undefined&&x!==y)springs.push(x,y);}
+  const F=new Float64Array(n*3),REST=0.12,KR=0.0006,KS=0.08;
+  for(let it=0;it<iters;it++){F.fill(0);const cool=0.6*(1-it/iters)+0.05;
+    for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){let dx=P[i*3]-P[j*3],dy=P[i*3+1]-P[j*3+1],dz=P[i*3+2]-P[j*3+2];
+      const d2=dx*dx+dy*dy+dz*dz+1e-4,f=KR/d2/Math.sqrt(d2);dx*=f;dy*=f;dz*=f;
+      F[i*3]+=dx;F[i*3+1]+=dy;F[i*3+2]+=dz;F[j*3]-=dx;F[j*3+1]-=dy;F[j*3+2]-=dz;}
+    for(let s=0;s<springs.length;s+=2){const i=springs[s],j=springs[s+1];
+      const dx=P[j*3]-P[i*3],dy=P[j*3+1]-P[i*3+1],dz=P[j*3+2]-P[i*3+2],d=Math.sqrt(dx*dx+dy*dy+dz*dz)+1e-6,f=KS*(d-REST)/d;
+      F[i*3]+=dx*f;F[i*3+1]+=dy*f;F[i*3+2]+=dz*f;F[j*3]-=dx*f;F[j*3+1]-=dy*f;F[j*3+2]-=dz*f;}
+    for(let k=0;k<n*3;k++){const step=Math.max(-0.05,Math.min(0.05,F[k]));P[k]+=step*cool;}}
+  const m=[0,0,0];for(let k=0;k<n;k++)for(let a=0;a<3;a++)m[a]+=P[k*3+a]/n;
+  let max=0;for(let k=0;k<n;k++)max=Math.max(max,Math.hypot(P[k*3]-m[0],P[k*3+1]-m[1],P[k*3+2]-m[2]));
+  const s=max>1e-9?Math.min(0.9,0.25+0.03*Math.sqrt(n))/max:1;
+  for(let k=0;k<n;k++)for(let a=0;a<3;a++)L[k*3+a]=c[a]+(P[k*3+a]-m[a])*s;
+  return L;}
+
+const API={createDirector,gatherLayout};
 if(typeof module==='object'&&module.exports)module.exports=API;else root.PLAY_DIRECTOR=API;
 })(typeof window!=='undefined'?window:globalThis);
