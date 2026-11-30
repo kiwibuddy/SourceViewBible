@@ -150,3 +150,39 @@ test('director: minSpread keeps a one-voice frame from diving in', () => {
   near(held, 0.16 * 1.15 / Math.tan(21 * Math.PI / 180));
   assert.ok(held > tight);
 });
+
+/* ── keeping the exchange on screen ── */
+// a square 1000×1000 view, 90° vertical field (tan = 1), centred, no margins; camera at +z looking at the origin
+const SQ = { W: 1000, H: 1000, cx: 500, cy: 500, left: 0, right: 0, top: 0, bottom: 0, fov: 90 };
+const fit = (ps, view = SQ, th = 0, ph = Math.PI / 2) => DR.fitDistance(ps, [0, 0, 0], th, ph, view);
+
+test('fitDistance: a point to the side needs the camera far enough back', () => {
+  near(fit([[1, 0, 0]]), 1, 1e-9);           // at d = 1 it sits exactly on the right edge
+  near(fit([[-2, 0, 0]]), 2, 1e-9);
+});
+
+test('fitDistance: depth counts (a point nearer the camera spreads wider)', () => {
+  near(fit([[1, 0, 0.5]]), 1.5, 1e-9);
+});
+
+test('fitDistance: margins and an off-centre view (captions below) are respected', () => {
+  const v = { ...SQ, cy: 400, bottom: 300 }; // centre pushed up 100 px; the bottom 300 px is off limits
+  near(fit([[0, -1, 0]], v), 500 / 300, 1e-9); // 400 → 700 px leaves 300 px below the centre
+  near(fit([[0, 1, 0]], v), 500 / 400, 1e-9);
+});
+
+test('fitDistance: follows the orbit angle', () => {
+  // seen from +x (θ = π/2), a point along z is to the side
+  near(fit([[0, 0, 1]], SQ, Math.PI / 2), 1, 1e-9);
+});
+
+test('fitDistance: never lets a point sit behind the camera', () => {
+  assert.ok(fit([[0, 0, 3]]) >= 3.05 - 1e-9);
+});
+
+test('director: force re-frames at once, ignoring the hold', () => {
+  const d = dir();
+  d.update(pts([[0, 0, 0]], [[0.02, 0, 0]]), 0);
+  assert.equal(d.update(pts([[0.9, 0, 0]], [[1, 0, 0]]), 0.1).changed, false);
+  assert.equal(d.update(pts([[0.9, 0, 0]], [[1, 0, 0]]), 0.1, true).changed, true);
+});

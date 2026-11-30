@@ -110,6 +110,14 @@ The auto camera moves more in every style:
 - tighter framing that reacts sooner, with a minimum frame so self-talk doesn't dive onto one star
 - a slow 8% push-in across each speech when speeches come slower than 4 a second
 
+**Keeping every exchange on screen (added 2026-12-01).**
+- Every frame, the current speaker and listeners (or the whole gathered cast) are projected to the screen.
+- If one has left the safe area, the camera re-frames at once, ignoring the hold.
+- The camera distance is never less than what fits them all inside the safe area. That area is clear of the cog, the edges, and the captions and transport below, and it works at any screen shape.
+- On a long move, the camera also keeps its current view in frame, so it eases out, glides across and settles back in.
+- Upcoming and recent speeches only shape the frame when they're near the current exchange.
+- Cinema clears the hidden filter rail's sideways offset and shifts the picture above the captions.
+
 ### Timing
 
 - Each speech has a **base duration** at 1×: `d = clamp(0.35 + 0.12·√words, 0.35, 2.2)` seconds. Longer speeches hold a little longer, and the Sermon on the Mount (11,251 words) can't stall the run.

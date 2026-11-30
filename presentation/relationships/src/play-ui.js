@@ -39,7 +39,7 @@ function start(scope,opts={}){
   /* the cast waits faintly; everyone else nearly disappears; threads appear only as they fire */
   const nt=new Float32Array(V.length);for(let i=0;i<V.length;i++)nt[i]=castMask[i]?.22:.04;
   R.setFocus(-1);R.setSizeOverride(null);R.setNodeTargets(nt);R.setEdgeTargets(new Float32Array(D.pairs.length),true);R.setPulseEdges([]);
-  R.setColourMode(SET.colour);FX.clear();FX.bloomReset();FX.setBloom(true);R.setDrift(true,.085);
+  R.setColourMode(SET.colour);FX.clear();FX.bloomReset();FX.setBloom(true);R.setDrift(true,.085);cineInsets();
   R.labelsFor(labelList);
   /* restart on the same speech: if it is in the new list it stays the current one; otherwise the next one fires next */
   if(opts.atSpan!==undefined){const j=C.seekSpan(idx,opts.atSpan);opts.at=idx[j]===opts.atSpan?j+1:j;}
@@ -64,7 +64,7 @@ function exit(opts={}){if(!S)return;const fired=S.mem.fired.slice(),wasFs=S.fs;
   teardown(true);
   body.classList.remove('cinema','idle');$('#cinema').setAttribute('aria-hidden','true');
   ['#cine-end','#cine-big','#cine-auto','#cine-title'].forEach(s=>$(s).classList.remove('on'));$('#cine-cogp').classList.remove('open');
-  UI.apply(false);
+  UI.apply(false);dispatchEvent(new Event('resize'));   /* hands the camera insets back to the explorer */
   if(opts.explore)UI.showCast(fired);else if(R.home)R.home();
   if(wasFs&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});
   if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>h.exit&&h.exit());}
@@ -73,7 +73,21 @@ function enterFull(){if(document.fullscreenElement)return;
 
 /* ── the engine: one call per animation frame from the scene ── */
 const pointOf=i=>[R.pos[i*3],R.pos[i*3+1],R.pos[i*3+2]];
-function castFrame(){const pts=[];for(const i of S.cast)pts.push({p:pointOf(i),w:1});const d=DR.createDirector({fov:42,minR:.45,maxR:R.HOME_R});return d.update(pts,0);}
+/* the safe part of the screen: clear of the cog, the edges, and the captions and transport below. The scene
+   shifts its picture up by half the bottom inset, so the camera's target lands in the middle of that area. */
+function safeView(){const W=innerWidth,H=innerHeight,insB=Math.round(Math.min(H*(W<H?.36:.3),340));
+  return {W,H,cx:W/2,cy:H/2-insB/2,left:W*.06,right:W*.06,top:H*.09,bottom:insB+H*.02,fov:42,insB};}
+function cineInsets(){R.setInsets(0,0,safeView().insB,0);}
+addEventListener('resize',()=>{if(S)setTimeout(cineInsets,0);});
+const proj=new R.three.THREE.Vector3();
+function offScreen(points){const v=safeView(),cam=R.three.camera;
+  for(const p of points){proj.set(p[0],p[1],p[2]).project(cam);const x=(proj.x*.5+.5)*v.W,y=(-proj.y*.5+.5)*v.H;
+    if(proj.z>1||x<0||x>v.W||y<0||y>v.H-v.insB*.55)return true;}
+  return false;}
+/* frame a set of points: the director's centre, and a distance that fits them all on screen */
+function frameFor(points){const f=DR.createDirector({fov:42,minR:.45,maxR:R.HOME_R}).update(points.map(p=>({p,w:1})),0),o=R.getOrbit();
+  return {t:f.t,r:Math.max(f.r,DR.fitDistance(points,f.t,o.th,o.ph,safeView()))};}
+function castFrame(){return frameFor([...S.cast].map(pointOf));}
 function colourOf(si){const s=D.spans[si];
   if(SET.colour==='spheres'){const j=C.speechSphere(D,si);return rgb(j<0?'#AEBACB':SPH_COL[j]);}
   if(SET.colour==='heat')return [1,.97,.9];
@@ -97,17 +111,33 @@ function frame(dt,t){if(!S)return;S.t=t;FX.update(t);
   if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>h.frame&&h.frame(S,dt,t));}
 function direct(t){const pts=[],add=(si,w)=>{const s=D.spans[si];pts.push({p:pointOf(s[0]),w});for(const o of C.others(D,si))pts.push({p:pointOf(o),w});};
   if(S.gathered){for(const i of S.cast)pts.push({p:pointOf(i),w:1});}
-  else{add(S.idx[S.cur],1);if(S.cur>0)add(S.idx[S.cur-1],.35);for(let j=1;j<=2&&S.cur+j<S.n;j++)add(S.idx[S.cur+j],.5);for(const r of S.recent)if(r.k!==S.cur)add(S.idx[r.k],.25);}
-  const f=S.dir.update(pts,t);
+  else{/* the current exchange leads; what's next and what just happened only lean on the frame. Self-talk has
+         a single point, so it borrows the previous exchange for context instead of diving onto one star. */
+    add(S.idx[S.cur],1);if(S.cur>0&&!C.others(D,S.idx[S.cur]).length)add(S.idx[S.cur-1],.35);
+    /* nearby context only: a far-off next speech is reached by re-framing when it comes, not by holding wide */
+    const n0=pts.length,cx=[0,1,2].map(a=>pts.reduce((s,q)=>s+q.p[a],0)/n0),near=si=>{const s=D.spans[si];
+      return [s[0],...C.others(D,si)].every(i=>Math.hypot(R.pos[i*3]-cx[0],R.pos[i*3+1]-cx[1],R.pos[i*3+2]-cx[2])<.45);};
+    for(let j=1;j<=2&&S.cur+j<S.n;j++)if(near(S.idx[S.cur+j]))add(S.idx[S.cur+j],.3);
+    for(const r of S.recent)if(r.k!==S.cur&&near(S.idx[r.k]))add(S.idx[r.k],.12);}
+  /* who must be on screen: the current speaker and listeners (or the whole gathered cast). If any has left
+     the screen, re-frame now rather than waiting out the hold. */
+  const sp0=D.spans[S.idx[S.cur]],must=S.gathered?[...S.cast].map(pointOf):[sp0[0],...C.others(D,S.idx[S.cur])].map(pointOf);
+  const lost=!S.forceT||t-S.forceT>.35?offScreen(must):false;if(lost)S.forceT=t;
+  const f=S.dir.update(pts,t,lost);
   if(f.changed){S.camT=f.t;S.camR=f.r;
     /* turn to see the exchange side-on */
     const sp=D.spans[S.idx[S.cur]],o=C.others(D,S.idx[S.cur]);
     if(!S.gathered&&o.length)R.setOrbit(DR.broadsideTheta(pointOf(sp[0]),pointOf(o[0]),R.getOrbit().th),null);}
   if(S.camT){/* a slow push-in while each speech plays, and a gentle tilt that keeps the depth visible */
     const sp=D.spans[S.idx[S.cur]],rate=S.factor*C.SPEEDS[S.speed]/S.meanDur,dur=C.baseDuration(sp[4])/(S.factor*C.SPEEDS[S.speed]);
-    R.setCamTarget(S.camT,S.camR*DR.dolly(t-S.lastFireT,dur,rate));R.setOrbit(null,1.3+.2*Math.sin(t*.13));}}
-function end(){S.phase='end';const pts=[];for(let i=0;i<V.length;i++)if(S.mem.fired[i])pts.push({p:pointOf(i),w:1});
-  if(pts.length){const f=DR.createDirector({fov:42,minR:.45,maxR:R.HOME_R}).update(pts,0);R.setCamTarget(f.t,f.r);}
+    /* on a long move, keep where the camera is looking now in frame too, so it eases out, glides across and
+       settles back in, instead of panning across the map at close range */
+    const now=R.cam().t,far=Math.hypot(now[0]-S.camT[0],now[1]-S.camT[1],now[2]-S.camT[2])>.15;
+    const o=R.getOrbit(),need=DR.fitDistance(far?must.concat([now]):must,S.camT,o.th,o.ph,safeView()),want=S.camR*DR.dolly(t-S.lastFireT,dur,rate);
+    /* never closer than everyone needs; when the fit is what's pulling the camera back, catch up quickly */
+    R.setCamTarget(S.camT,Math.max(need,want),need>want&&need>R.cam().r);R.setOrbit(null,1.3+.2*Math.sin(t*.13));}}
+function end(){S.phase='end';const pts=[];for(let i=0;i<V.length;i++)if(S.mem.fired[i])pts.push(pointOf(i));
+  if(pts.length){const f=frameFor(pts);R.setCamTarget(f.t,f.r);}
   const ttl=C.scopeTitle(D,S.scope),eh=$('#cine-end h3');eh.textContent=`${ttl}: ${fmt(S.n)} conversation${S.n>1?'s':''}, ${fmt(S.cast.length)} voices`;eh.classList.toggle('long',ttl.length>22);
   $('#cine-end').classList.add('on');showControls();}
 
