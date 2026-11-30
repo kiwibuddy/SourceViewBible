@@ -445,7 +445,7 @@ function openVoice(i,fly=true){const v=V[i],c=RC[v.r];openState={t:'v',i};focus(
   const html=`<div class="p-kicker" style="--c:${c}"><i></i>${R1[v.r]}${v.rank?` · #${v.rank} by words`:''}</div>
     <h2 class="p-name${v.n.length>22?' sm':''}">${esc(v.n)}</h2><div class="tags">${tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>${booksHTML}
     ${statHTML([[v.w,'words spoken'],[v.sp,'speeches'],[v.heard,'times spoken to'],[adj[i].length,'conversation partners']])}
-    ${window.REL_PLAY?`<div class="playrow"><button class="btn play-link" data-play="voice:${i}">▶ Play their conversations</button></div>`:''}
+    ${window.REL_PLAY&&REL_PLAY.canPlay({t:'voice',v:i})?`<div class="playrow"><button class="btn play-link" data-play="voice:${i}">▶ Play their conversations</button></div>`:''}
     ${WD?wordSectionVoice(i):''}
     ${v.ins.length?`<div class="ins${WD?' sec':''}" style="--c:${c}">${v.ins.map(t=>`<div class="in">${esc(t)}</div>`).join('')}</div>`:''}
     ${top.length?`<div class="sec"><h5>Who they spoke with <em>speeches out → ← in</em></h5><div class="two"><div>${egoSVG(i,top)}</div><div class="plist">${plist}</div></div></div>`:''}
@@ -470,7 +470,7 @@ function openPair(e,showAll=false){const p=P[e],A=V[p.a],Bv=V[p.b],ca=RC[A.r],cb
     <div class="duo"><div class="who" style="--c:${ca}"><small>${R1[A.r]}</small><button data-voice="${p.a}"><b>${esc(A.n)}</b></button></div><div class="arr">⇄</div>
       <div class="who" style="--c:${cb}"><small>${R1[Bv.r]}</small><button data-voice="${p.b}"><b>${esc(Bv.n)}</b></button></div></div>
     ${statHTML([[p.ab,`${A.n.split(' ')[0]} → ${Bv.n.split(' ')[0]}`],[p.ba,`${Bv.n.split(' ')[0]} → ${A.n.split(' ')[0]}`],[p.wab+p.wba,'words between them'],[p.books.length,'books']])}
-    ${window.REL_PLAY?`<div class="playrow"><button class="btn play-link" data-play="pair:${p.a}.${p.b}">▶ Play their conversations</button></div>`:''}
+    ${window.REL_PLAY&&REL_PLAY.canPlay({t:'pair',v:p.a,w:p.b})?`<div class="playrow"><button class="btn play-link" data-play="pair:${p.a}.${p.b}">▶ Play their conversations</button></div>`:''}
     <div class="sec"><h5>Who does the talking</h5><div class="balance"><span style="flex:${p.wab||0.001};background:${ca}"></span><span style="flex:${p.wba||0.001};background:${cb}"></span></div>
       <div class="blab"><span>${esc(A.n)} ${Math.round(100*p.wab/tot)}%</span><span>${esc(Bv.n)} ${Math.round(100*p.wba/tot)}%</span></div></div>
     ${WD?wordSectionPair(e):''}

@@ -28,8 +28,19 @@ function passes(D,si,filter){if(!filter)return true;const s=D.spans[si];
   if(ok&&filter.books)ok=filter.books.has(s[2]);   /* book and testament filters: where the speech is, as threads do */
   if(ok&&filter.sph&&filter.sph.size)ok=filter.sph.has(speechSphere(D,si));
   return ok;}
-function scopeSpans(D,scope,filter){const NT0=nt0(D),out=[];
-  for(let si=0;si<D.spans.length;si++)if(inScope(D,scope,si,NT0)&&passes(D,si,filter))out.push(si);
+/* Play is about people speaking to each other, so it leaves out two kinds of narrator-marked speech:
+   an editorial voice (most of its speeches are psalm titles at "verse 0", i.e. the Compiler, notes and all),
+   and a speech that is a whole book on its own (each New Testament letter). Narrator-marked lines inside a
+   scene stay (the Choir in Song of Songs). The explorer still shows everyone. */
+let playCache=null,playCacheD=null;
+function playable(D){if(playCacheD===D&&playCache&&playCache.length===D.spans.length)return playCache;
+  const per=new Map(),bookN=new Map();
+  for(const s of D.spans){bookN.set(s[2],(bookN.get(s[2])||0)+1);const e=per.get(s[0])||{n:0,t:0};e.n++;if(/^\d+:0\b/.test(String(s[3])))e.t++;per.set(s[0],e);}
+  const m=new Uint8Array(D.spans.length);
+  D.spans.forEach((s,i)=>{let ok=true;if(s[5]===0){const e=per.get(s[0]);if(e.t*2>=e.n||bookN.get(s[2])===1)ok=false;}m[i]=ok?1:0;});
+  playCacheD=D;playCache=m;return m;}
+function scopeSpans(D,scope,filter){const NT0=nt0(D),out=[],ok=playable(D);
+  for(let si=0;si<D.spans.length;si++)if(ok[si]&&inScope(D,scope,si,NT0)&&passes(D,si,filter))out.push(si);
   return Int32Array.from(out);}
 function castOf(D,idx){const s=new Set();for(const si of idx){const sp=D.spans[si];if(sp[0]>=0)s.add(sp[0]);for(const t of sp[1])s.add(t);}
   return Int32Array.from([...s].sort((a,b)=>a-b));}
@@ -132,7 +143,7 @@ function labelsFrom(seen,now,hold,max){const out=[];
   let keep=out;if(out.length>max)keep=out.sort((a,b)=>b.n-a.n||b.last-a.last).slice(0,max);
   return keep.sort((a,b)=>a.first-b.first||a.i-b.i).map(x=>({i:x.i,op:x.op}));}
 
-const API={SPEEDS,TARGET,AFTERGLOW,NAME_HOLD,labelsFrom,createMemory,seekSpan,scopeSpans,castOf,scopeTitle,scopeKind,baseDuration,baseStarts,defaultFactor,
+const API={playable,SPEEDS,TARGET,AFTERGLOW,NAME_HOLD,labelsFrom,createMemory,seekSpan,scopeSpans,castOf,scopeTitle,scopeKind,baseDuration,baseStarts,defaultFactor,
   speechSphere,others,caption,density,ticks,parsePlayHash,playHash};
 if(typeof module==='object'&&module.exports)module.exports=API;else root.PLAY_CORE=API;
 })(typeof window!=='undefined'?window:globalThis);

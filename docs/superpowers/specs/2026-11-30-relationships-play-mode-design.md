@@ -237,6 +237,16 @@ The density bar is a histogram of speeches across the scope, tinted by sphere. I
 
 Opening such a link shows the scope's first frame paused, with a big ▶. Browsers require a click before going full screen.
 
+## What Play leaves out (decided by Nathaniel, 2026-12-01)
+
+Play is about people speaking to each other. It leaves out two kinds of narrator-marked speech:
+- **The editorial voice:** a voice most of whose speeches are psalm titles at "verse 0". That's the Compiler: 117 speeches, including the note at Psalm 72:20.
+- **Whole-book letters:** a speech that is a whole book on its own. That's each New Testament letter (Romans to Jude, Hebrews' "Preacher" included).
+
+Their books (21) and stories (21) are hidden from the picker, search and panel links. Narrator-marked lines inside a scene stay, like the Choir in Song of Songs.
+
+Counts: whole Bible 6,347 speeches (was 6,485), Old Testament 4,578, New Testament 1,769, Psalms 150. The explorer is unchanged.
+
 ## Data changes
 
 - `tools/build_data.py` (or a new `tools/build_stories.py`) reads SVB-Reader `assets/data/SegmentTitles.json` and adds to `rel.json`:

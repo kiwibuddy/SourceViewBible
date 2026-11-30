@@ -19,6 +19,9 @@ const active=()=>!!S;
 
 function filterNow(){return SET.filters==='apply'?{okV:UI.okV,sph:UI.st.sph,books:UI.bookScope?UI.bookScope():null}:null;}
 function countFor(scope){return C.scopeSpans(D,scope,filterNow()).length;}
+/* whether a scope has anything to play at all (before filters): the one-speech letters and the Compiler don't */
+const baseN=new Map();
+function canPlay(scope){const k=JSON.stringify(scope);if(!baseN.has(k))baseN.set(k,C.scopeSpans(D,scope,null).length);return baseN.get(k)>0;}
 
 /* ── start and exit ── */
 function start(scope,opts={}){
@@ -202,7 +205,7 @@ const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[
 const STORIES=D.stories||[],hasStories=STORIES.length>0;
 const pp=$('#play-picker');let ppTab='book';
 const NOMATCH='No conversations match your filters';
-function scopeBtn(scope,label,big){const n=countFor(scope),dis=n?'':` disabled title="${NOMATCH}"`;
+function scopeBtn(scope,label,big){if(!big&&!canPlay(scope))return '';const n=countFor(scope),dis=n?'':` disabled title="${NOMATCH}"`;
   return `<button class="${big?'':'pp-row'}" data-ps='${JSON.stringify(scope)}'${dis}>${label}<small>${n?fmt(n)+' conversation'+(n>1?'s':''):NOMATCH}</small></button>`;}
 function renderPicker(){
   pp.querySelector('.pp-big').innerHTML=scopeBtn({t:'all'},'Whole Bible',1)+scopeBtn({t:'ot'},'Old Testament',1)+scopeBtn({t:'nt'},'New Testament',1);
@@ -211,7 +214,7 @@ function renderPicker(){
   const q=norm($('#pp-q').value);let html='';
   if(ppTab==='book'){const rows=B.map((b,i)=>({b,i})).filter(x=>!q||norm(x.b.n).includes(q));
     html=rows.length?`<div class="pp-grid">${rows.map(x=>scopeBtn({t:'book',b:x.i},x.b.n)).join('')}</div>`:'';}
-  else{let last=-1;const rows=STORIES.map((s,i)=>({s,i})).filter(x=>x.s.n>0&&(!q||norm(x.s.t).includes(q)||norm(B[x.s.b].n).includes(q)));
+  else{let last=-1;const rows=STORIES.map((s,i)=>({s,i})).filter(x=>x.s.n>0&&canPlay({t:'story',s:x.i})&&(!q||norm(x.s.t).includes(q)||norm(B[x.s.b].n).includes(q)));
     for(const x of rows){if(x.s.b!==last){if(last>=0)html+='</div>';html+=`<div class="pp-grp">${B[x.s.b].n}</div><div class="pp-grid">`;last=x.s.b;}html+=scopeBtn({t:'story',s:x.i},x.s.t);}
     if(last>=0)html+='</div>';}
   $('#pp-list').innerHTML=html||'<div class="pp-grp">Nothing matches.</div>';
@@ -367,7 +370,7 @@ window.PLAY_HOOKS.push({
   setting:(s,k)=>{if(k==='music')musicChoose(s,true);},
   exit:()=>musicStop()});
 
-window.REL_PLAY={start,exit,active,countFor,SET,openPicker,hits,writePlayHash,toggleCog,
+window.REL_PLAY={start,exit,active,countFor,canPlay,SET,openPicker,hits,writePlayHash,toggleCog,
   debug:()=>S?{k:S.k,cur:S.cur,n:S.n,t:+S.tBase.toFixed(2),paused:S.paused,phase:S.phase,speed:C.SPEEDS[S.speed],factor:+S.factor.toFixed(3),cam:S.cam,
     live:FX.stats().live,bloom:FX.stats().bloom,frameMs:FX.stats().frameMs,cast:S.cast.length}:null,
   _state:()=>S,_audio:()=>audio,_hooks:{setPaused,step,speed,showControls,drawDensity,syncBar}};

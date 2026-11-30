@@ -50,11 +50,11 @@ test('scopeSpans: real Genesis', () => {
 
 test('scopeSpans: real whole Bible and testaments', () => {
   const D = realData(), n = (t) => C.scopeSpans(D, { t }, null);
-  assert.equal(n('all').length, 6485);
-  assert.equal(C.castOf(D, n('all')).length, 1230);
-  assert.equal(n('nt').length, 1790);
-  assert.equal(C.castOf(D, n('nt')).length, 317);
-  assert.equal(n('ot').length, 4695);
+  assert.equal(n('all').length, 6347);              // 6,485 less the Compiler's 117 and the 21 one-speech letters
+  assert.equal(C.castOf(D, n('all')).length, 1227);
+  assert.equal(n('nt').length, 1769);
+  assert.equal(C.castOf(D, n('nt')).length, 315);
+  assert.equal(n('ot').length, 4578);
 });
 
 test('scopeSpans: filter can empty a scope', () => {
@@ -291,4 +291,32 @@ test('labelsFrom: over the cap, people who keep speaking hold their names over o
 
 test('NAME_HOLD: three timings', () => {
   assert.deepEqual(C.NAME_HOLD, { short: 1.5, medium: 4, long: 10 });
+});
+
+/* ── Play is about people speaking to each other: no psalm titles, no one-speech letters ── */
+test('playable: editorial titles and whole-book letters are left out; a chorus stays', () => {
+  const D = fixture();
+  D.books.push({ c: 'Rom', n: 'Romans', t: 1, u: 'ROM' });
+  D.voices.push({ id: 20, n: 'The Compiler', r: 'narrator', w: 30, sph: [0, 0, 0, 0, 0, 0, 0], books: [], p: [0, 0, 0] });
+  D.spans.push([5, [], 1, '3:0', 12, 0, 'A psalm title']);        // 8: editorial title
+  D.spans.push([5, [], 1, '4:0', 12, 0, 'Another title']);        // 9: editorial title
+  D.spans.push([5, [], 1, '4:20', 9, 0, 'This ends the prayers']); // 10: the same editor's note
+  D.spans.push([1, [], 3, '1:1-16', 900, 0, 'A whole letter']);    // 11: the only speech in Romans
+  D.spans.push([3, [], 1, '9:1', 20, 0, 'A chorus line']);         // 12: narrator-marked, but part of the scene
+  D.spanStory = null;
+  const all = [...C.scopeSpans(D, { t: 'all' }, null)];
+  assert.ok(!all.includes(8) && !all.includes(9) && !all.includes(10), 'editorial voice left out');
+  assert.ok(!all.includes(11), 'one-speech letter left out');
+  assert.ok(all.includes(12), 'chorus kept');
+  assert.equal(C.scopeSpans(D, { t: 'book', b: 3 }, null).length, 0);
+});
+
+test('playable: the real Bible', () => {
+  const D = realData(), n = (sc) => C.scopeSpans(D, sc, null).length, book = (x) => D.books.findIndex((b) => b.n === x);
+  assert.equal(n({ t: 'book', b: book('Psalms') }), 150);          // 267 minus 117 Compiler speeches
+  assert.equal(n({ t: 'book', b: book('Song of Songs') }), 41);    // the Choir stays
+  assert.equal(n({ t: 'book', b: book('Romans') }), 0);
+  assert.equal(n({ t: 'book', b: book('Hebrews') }), 0);
+  assert.equal(n({ t: 'book', b: book('Proverbs') }), 17);
+  assert.equal(n({ t: 'book', b: book('Ecclesiastes') }), 20);
 });
