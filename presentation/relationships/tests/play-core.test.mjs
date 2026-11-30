@@ -333,3 +333,40 @@ test('parsePlayHash: gather uses ga, so the gender filter (g=F) in the same link
   assert.equal(C.parsePlayHash(D, 'play=all&g=F').g, 0);
   assert.equal(C.parsePlayHash(D, 'play=all&ga=1&g=F').g, 1);
 });
+
+test('plan and set scopes (real data)', () => {
+  const D = realData(), P = D.plans.findIndex(p => p.id === 'adventJourneyChronological');
+  assert.ok(P >= 0, 'Advent Journey is in the data');
+  const plan = { t: 'plan', p: P }, idx = [...C.scopeSpans(D, plan, null)];
+  assert.ok(idx.length > 0);
+  /* chronological: stories come in the plan's order, each story's speeches in Bible order */
+  const rank = new Map(D.plans[P].s.map((s, k) => [s, k]));
+  for (let k = 1; k < idx.length; k++) {
+    const a = rank.get(D.spanStory[idx[k - 1]]), b = rank.get(D.spanStory[idx[k]]);
+    assert.ok(a < b || (a === b && idx[k - 1] < idx[k]));
+  }
+  assert.equal(C.orderLabel(D, plan), 'in reading-plan order');
+  assert.equal(C.scopeTitle(D, plan), 'Advent Journey');
+  const year = { t: 'plan', p: D.plans.findIndex(p => p.id === 'Bible1Year') };
+  assert.equal(C.scopeKind(year, D), 'testament');
+  assert.equal(C.orderLabel(D, year), 'in Bible order');
+  /* a selection is the union of its books and stories, in Bible order */
+  const gen = D.books.findIndex(b => b.u === 'GEN'), exo = D.books.findIndex(b => b.u === 'EXO');
+  const set = C.normSet([exo, gen], [D.stories.findIndex(s => s.id === 'S300')]);
+  const both = [...C.scopeSpans(D, set, null)];
+  assert.equal(both.length, C.scopeSpans(D, { t: 'book', b: gen }, null).length + C.scopeSpans(D, { t: 'book', b: exo }, null).length + C.scopeSpans(D, { t: 'story', s: set.s[0] }, null).length);
+  assert.deepEqual(both, [...both].sort((a, b) => a - b));
+  assert.equal(C.scopeKind(set, D), 'book');
+  assert.equal(C.scopeKind(C.normSet([], [0, 1]), D), 'story');
+});
+
+test('plan and set links round-trip', () => {
+  const D = realData(), P = D.plans.findIndex(p => p.id === 'christmas7');
+  const plan = C.parsePlayHash(D, '#' + C.playHash(D, { t: 'plan', p: P }, {}));
+  assert.deepEqual(plan.scope, { t: 'plan', p: P });
+  const set = C.normSet([1, 0], [5]), h = C.playHash(D, set, {});
+  assert.equal(h, 'play=set:GEN,EXO,' + D.stories[5].id);
+  assert.deepEqual(C.parsePlayHash(D, '#' + h).scope, set);
+  assert.equal(C.parsePlayHash(D, '#play=set:NOPE'), null);
+  assert.equal(C.parsePlayHash(D, '#play=plan:nope'), null);
+});

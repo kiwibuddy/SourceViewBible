@@ -22,6 +22,8 @@ function inScope(D,scope,si,NT0){const s=D.spans[si];
     case 'story':return !!D.spanStory&&D.spanStory[si]===scope.s;
     case 'voice':return s[0]===scope.v||s[1].includes(scope.v);
     case 'pair':return (s[0]===scope.v&&s[1].includes(scope.w))||(s[0]===scope.w&&s[1].includes(scope.v));
+    case 'set':return (scope.b||[]).includes(s[2])||(!!D.spanStory&&(scope.s||[]).includes(D.spanStory[si]));
+    case 'plan':{const p=D.plans&&D.plans[scope.p];return !!p&&!!D.spanStory&&p.s.includes(D.spanStory[si]);}
     default:return false;}}
 function passes(D,si,filter){if(!filter)return true;const s=D.spans[si];
   let ok=!!filter.okV[s[0]];if(!ok)for(const t of s[1])if(filter.okV[t]){ok=true;break;}
@@ -41,14 +43,26 @@ function playable(D){if(playCacheD===D&&playCache&&playCache.length===D.spans.le
   playCacheD=D;playCache=m;return m;}
 function scopeSpans(D,scope,filter){const NT0=nt0(D),out=[],ok=playable(D);
   for(let si=0;si<D.spans.length;si++)if(ok[si]&&inScope(D,scope,si,NT0)&&passes(D,si,filter))out.push(si);
+  /* a chronological reading plan plays its stories in the plan's order (each story's speeches in Bible order) */
+  if(scope.t==='plan'&&inPlanOrder(D,scope)){const rank=new Map(D.plans[scope.p].s.map((s,k)=>[s,k]));
+    out.sort((a,b)=>(rank.get(D.spanStory[a])-rank.get(D.spanStory[b]))||a-b);}
   return Int32Array.from(out);}
+const inPlanOrder=(D,scope)=>scope.t==='plan'&&!!(D.plans&&D.plans[scope.p]&&D.plans[scope.p].c);
+const orderLabel=(D,scope)=>inPlanOrder(D,scope)?'in reading-plan order':'in Bible order';
 function castOf(D,idx){const s=new Set();for(const si of idx){const sp=D.spans[si];if(sp[0]>=0)s.add(sp[0]);for(const t of sp[1])s.add(t);}
   return Int32Array.from([...s].sort((a,b)=>a-b));}
 function scopeTitle(D,scope){switch(scope.t){
   case 'all':return 'Whole Bible';case 'ot':return 'Old Testament';case 'nt':return 'New Testament';
   case 'book':return D.books[scope.b].n;case 'story':return D.stories[scope.s].t;
-  case 'voice':return D.voices[scope.v].n;case 'pair':return `${D.voices[scope.v].n} ⇄ ${D.voices[scope.w].n}`;}return '';}
-function scopeKind(scope){return scope.t==='all'?'all':scope.t==='ot'||scope.t==='nt'?'testament':scope.t==='story'?'story':'book';}
+  case 'voice':return D.voices[scope.v].n;case 'pair':return `${D.voices[scope.v].n} ⇄ ${D.voices[scope.w].n}`;
+  case 'plan':return D.plans[scope.p].t;
+  case 'set':{const names=[...(scope.b||[]).map(b=>D.books[b].n),...(scope.s||[]).map(s=>D.stories[s].t)];
+    return names.length<=3?names.join(' · '):`${names.slice(0,2).join(' · ')} + ${names.length-2} more`;}}return '';}
+/* how long a run should take, and how the camera frames it: a plan or a selection counts by its size */
+function scopeKind(scope,D){if(scope.t==='all')return 'all';if(scope.t==='ot'||scope.t==='nt')return 'testament';if(scope.t==='story')return 'story';
+  if(scope.t==='plan'||scope.t==='set'){const books=(scope.b||[]).length,stories=scope.t==='plan'?(D&&D.plans&&D.plans[scope.p]?D.plans[scope.p].s.length:0):(scope.s||[]).length;
+    if(books>=10||stories>=100)return 'testament';if(!books&&stories<=3)return 'story';}
+  return 'book';}
 
 /* ── timing ── */
 const baseDuration=w=>Math.min(2.2,Math.max(0.35,0.35+0.12*Math.sqrt(w)));
@@ -85,10 +99,14 @@ function ticks(D,idx){const out=[];if(!idx.length)return out;const b0=D.spans[id
     if(key!==last){out.push({k,label:multi?D.books[s[2]].n:String(key)});last=key;}}
   return out;}
 
-/* ── links: #play=all|ot|nt|book:GEN|story:S001|voice:<id>|pair:<id>.<id>&s=&g=&cap=&at= ── */
+/* ── links: #play=all|ot|nt|book:GEN|story:S001|plan:<id>|set:GEN,S001,…|voice:<id>|pair:<id>.<id>&s=&g=&cap=&at= ── */
 function snapSpeed(x){if(!(x>0))return 1;let best=1,bd=Infinity;for(const s of SPEEDS){const d=Math.abs(Math.log2(x)-Math.log2(s));if(d<bd-1e-9){bd=d;best=s;}}return best;}
 function parseScope(D,str){if(str==='all'||str==='ot'||str==='nt')return {t:str};
-  const m=/^(book|story|voice|pair):(.+)$/.exec(str||'');if(!m)return null;const [,t,v]=m;
+  const m=/^(book|story|voice|pair|plan|set):(.+)$/.exec(str||'');if(!m)return null;const [,t,v]=m;
+  if(t==='plan'){const p=(D.plans||[]).findIndex(x=>x.id===v);return p<0?null:{t,p};}
+  if(t==='set'){const b=[],s=[];for(const x of v.split(',')){const bi=D.books.findIndex(y=>y.u===x.toUpperCase());if(bi>=0){if(!b.includes(bi))b.push(bi);continue;}
+      const si=(D.stories||[]).findIndex(y=>y.id===x);if(si>=0&&!s.includes(si))s.push(si);}
+    return b.length+s.length?normSet(b,s):null;}
   const vid=id=>D.voices.findIndex(x=>String(x.id)===id);
   if(t==='book'){const b=D.books.findIndex(x=>x.u===v.toUpperCase());return b<0?null:{t,b};}
   if(t==='story'){const s=(D.stories||[]).findIndex(x=>x.id===v);return s<0?null:{t,s};}
@@ -101,10 +119,14 @@ function parsePlayHash(D,hashStr){const q=new URLSearchParams(String(hashStr||''
   return {scope,s:snapSpeed(num('s',1)),g:(q.get('ga')==='1'||q.get('g')==='1')?1:0,cap:Math.max(0,Math.min(3,Math.round(num('cap',3)))),at:Math.max(0,Math.floor(num('at',0))),set};}
 function playHash(D,scope,opts){const o=opts||{};let p;
   switch(scope.t){case 'book':p='book:'+D.books[scope.b].u;break;case 'story':p='story:'+D.stories[scope.s].id;break;
-    case 'voice':p='voice:'+D.voices[scope.v].id;break;case 'pair':p='pair:'+D.voices[scope.v].id+'.'+D.voices[scope.w].id;break;default:p=scope.t;}
+    case 'voice':p='voice:'+D.voices[scope.v].id;break;case 'pair':p='pair:'+D.voices[scope.v].id+'.'+D.voices[scope.w].id;break;
+    case 'plan':p='plan:'+D.plans[scope.p].id;break;
+    case 'set':p='set:'+[...scope.b.map(b=>D.books[b].u),...scope.s.map(s=>D.stories[s].id)].join(',');break;default:p=scope.t;}
   let h='play='+p;if(o.s&&o.s!==1)h+='&s='+o.s;if(o.g)h+='&ga=1';if(o.cap!==undefined&&o.cap!==3)h+='&cap='+o.cap;if(o.at)h+='&at='+o.at;
   if(o.set)for(const [k,key] of Object.entries(SET_KEYS))if(o.set[k]&&SET_VALUES[k].includes(o.set[k]))h+='&'+key+'='+o.set[k];
   return h;}
+/* a selection of books and stories, sorted so the same picks always make the same scope (and link) */
+function normSet(b,s){return {t:'set',b:[...new Set(b)].sort((x,y)=>x-y),s:[...new Set(s)].sort((x,y)=>x-y)};}
 /* the look-and-feel settings a shared link carries (key in the link → allowed values) */
 const SET_KEYS={style:'st',colour:'col',music:'mu',names:'nh',labels:'lb',glow:'ag'};
 const SET_VALUES={style:['messages','neural','lightning'],colour:['voices','spheres','heat'],music:['auto','off','covenant','five-armies','heroic-age','majestic-hills','clash-defiant','long-road-ahead','ancient-rite','lost-time','eternal-hope','meditation-impromptu-02'],
@@ -149,7 +171,7 @@ function labelsFrom(seen,now,hold,max){const out=[];
   let keep=out;if(out.length>max)keep=out.sort((a,b)=>b.n-a.n||b.last-a.last).slice(0,max);
   return keep.sort((a,b)=>a.first-b.first||a.i-b.i).map(x=>({i:x.i,op:x.op}));}
 
-const API={playable,SPEEDS,TARGET,AFTERGLOW,NAME_HOLD,labelsFrom,createMemory,seekSpan,scopeSpans,castOf,scopeTitle,scopeKind,baseDuration,baseStarts,defaultFactor,
+const API={normSet,inPlanOrder,orderLabel,playable,SPEEDS,TARGET,AFTERGLOW,NAME_HOLD,labelsFrom,createMemory,seekSpan,scopeSpans,castOf,scopeTitle,scopeKind,baseDuration,baseStarts,defaultFactor,
   speechSphere,others,caption,density,ticks,parsePlayHash,playHash};
 if(typeof module==='object'&&module.exports)module.exports=API;else root.PLAY_CORE=API;
 })(typeof window!=='undefined'?window:globalThis);

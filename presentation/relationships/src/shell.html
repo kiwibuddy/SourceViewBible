@@ -59,10 +59,11 @@
   </section>
 </div>
 <section id="play-picker" class="glass" role="dialog" aria-modal="true" aria-labelledby="pp-ttl">
-  <header><div><span id="pp-ttl">Play the conversations</span><small>Every conversation as it happens, in Bible order</small></div><button class="tbtn" data-ppclose>Close ✕</button></header>
+  <header><div><span id="pp-ttl">Play the conversations</span><small>Every conversation as it happens: a book, a story, several at once, or a reading plan</small></div><button class="tbtn" data-ppclose>Close ✕</button></header>
   <div class="pp-big"></div>
-  <div class="pp-bar"><div class="pp-tabs"><button data-tab="book" class="on">Books</button><button data-tab="story">Stories</button></div><input id="pp-q" type="search" autocomplete="off" placeholder="Search books and stories" aria-label="Search books and stories"></div>
+  <div class="pp-bar"><div class="pp-tabs"><button data-tab="book" class="on">Books</button><button data-tab="story">Stories</button><button data-tab="plan">Plans</button></div><input id="pp-q" type="search" autocomplete="off" placeholder="Search books and stories" aria-label="Search"><button id="pp-multi" class="pp-tog" aria-pressed="false">Select several</button></div>
   <div class="pp-list" id="pp-list"></div>
+  <div id="pp-selbar"><span></span><button class="btn" data-selclear>Clear</button><button class="btn pri" data-selplay>▶ Play selection</button></div>
   <footer id="pp-note"></footer>
 </section>
 <div id="cinema" aria-hidden="true">

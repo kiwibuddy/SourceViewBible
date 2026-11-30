@@ -28,7 +28,7 @@ function start(scope,opts={}){
   const idx=C.scopeSpans(D,scope,filterNow());if(!idx.length)return false;
   const prev=S?{labels:S.prevLabels,hash:S.prevHash,fs:S.fs}:{labels:R.getLabelsFn(),hash:location.hash,fs:false};
   if(S)teardown(false);
-  const kind=C.scopeKind(scope),starts=C.baseStarts(D,idx),n=idx.length;
+  const kind=C.scopeKind(scope,D),starts=C.baseStarts(D,idx),n=idx.length;
   S={scope,idx,n,kind,starts,factor:C.defaultFactor(starts[n],kind),cast:C.castOf(D,idx),mem:C.createMemory(D,idx),
     speed:Math.max(0,C.SPEEDS.indexOf(opts.speed||1)),k:0,cur:-1,tBase:0,t:0,phase:'intro',t0:-1,paused:!!opts.paused,
     cam:SET.camera,recent:[],scrubbing:false,fs:prev.fs,prevHash:prev.hash,prevLabels:prev.labels};
@@ -50,11 +50,11 @@ function start(scope,opts={}){
   R.onFrame(frame);R.onManualCamera(onManual);
   /* opening beat: frame the whole cast once, show the title card */
   $('#cine-title h2').textContent=C.scopeTitle(D,scope);
-  $('#cine-title p').textContent=`${fmt(n)} conversation${n>1?'s':''} · ${fmt(S.cast.length)} voices · in Bible order`;
+  $('#cine-title p').textContent=`${fmt(n)} conversation${n>1?'s':''} · ${fmt(S.cast.length)} voices · ${C.orderLabel(D,scope)}`;
   $('#cine-end').classList.remove('on');$('#cine-auto').classList.remove('on');
   /* the start card: the scope's title and size, with a big play button (picker, search, panels and links all open here) */
   const card=S.paused&&!opts.restart;$('#cine-start').classList.toggle('on',card);S.titleOn=null;S.noTitle=card;
-  if(card){$('#cine-start h3').textContent=C.scopeTitle(D,scope);$('#cine-start p').textContent=`${fmt(n)} conversation${n>1?'s':''} · ${fmt(S.cast.length)} voices · in Bible order`;}
+  if(card){$('#cine-start h3').textContent=C.scopeTitle(D,scope);$('#cine-start p').textContent=`${fmt(n)} conversation${n>1?'s':''} · ${fmt(S.cast.length)} voices · ${C.orderLabel(D,scope)}`;}
   drawDensity();syncBar();showControls();
   if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>h.start&&h.start(S,opts));
   return true;}
@@ -132,7 +132,7 @@ function drive(dt,t){if(!S.cs)camInit();const cs=S.cs,spb=1/(S.factor*C.SPEEDS[S
   DR.spring(cs.r,tgt.r,1.4,dt);DR.spring(cs.th,S.thT,.8,dt);DR.spring(cs.ph,S.phT,1,dt);
   R.driveCamera(cs.t.map(s=>s.x),cs.r.x,cs.th.x,cs.ph.x);}
 function end(){S.phase='end';
-  const ttl=C.scopeTitle(D,S.scope),eh=$('#cine-end h3');eh.textContent=`${ttl}: ${fmt(S.n)} conversation${S.n>1?'s':''}, ${fmt(S.cast.length)} voices`;eh.classList.toggle('long',ttl.length>22);
+  const ttl=C.scopeTitle(D,S.scope),eh=$('#cine-end h3');eh.textContent=`${ttl}: ${fmt(S.n)} conversation${S.n>1?'s':''}, ${fmt(S.cast.length)} voices`;eh.classList.toggle('long',ttl.length>22);$('#cine-end p').textContent=C.orderLabel(D,S.scope);
   $('#cine-end').classList.add('on');showControls();}
 
 /* ── transport ── */
@@ -148,7 +148,7 @@ function replay(){const sc=S.scope;start(sc,{speed:C.SPEEDS[S.speed]});}
 function syncBar(){if(!S)return;const n=S.n,k=Math.max(0,S.cur);
   $('#cb-play').textContent=S.paused||S.phase==='end'?'▶':'❚❚';$('#cb-speed').textContent=(C.SPEEDS[S.speed]===.5?'½':C.SPEEDS[S.speed])+'×';
   const key=S.cur+'|'+S.phase;if(key!==S.barKey){S.barKey=key;
-    $('#cb-now').textContent=S.cur>=0?(()=>{const c=C.caption(D,S.idx[S.cur],2);return `${c.ref} · ${c.who}`;})():`${C.scopeTitle(D,S.scope)} · in Bible order`;}
+    $('#cb-now').textContent=S.cur>=0?(()=>{const c=C.caption(D,S.idx[S.cur],2);return `${c.ref} · ${c.who}`;})():`${C.scopeTitle(D,S.scope)} · ${C.orderLabel(D,S.scope)}`;}
   const fr=n>0?Math.min(1,S.tBase/S.starts[n]):0;$('#cb-head').style.left=(fr*100).toFixed(3)+'%';}
 function drawDensity(){const cv=$('#cb-density'),r=cv.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);
   cv.width=Math.max(1,Math.round(r.width*dpr));cv.height=Math.max(1,Math.round(r.height*dpr));
@@ -220,28 +220,46 @@ function labelList(){if(!S||SET.labels==='off')return [];
 /* ── ways in: the scope picker, the ▶ Play button, P, search, panel links, #play= links ── */
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 const STORIES=D.stories||[],hasStories=STORIES.length>0;
-const pp=$('#play-picker');let ppTab='book';
+const PLANS=D.plans||[];
+const pp=$('#play-picker');let ppTab='book',ppMulti=false;const ppSel=new Set();   /* "Select several": keys b:<book> and s:<story> */
 const NOMATCH='No conversations match your filters';
-function scopeBtn(scope,label,big){if(!big&&!canPlay(scope))return '';const n=countFor(scope),dis=n?'':` disabled title="${NOMATCH}"`;
-  return `<button class="${big?'':'pp-row'}" data-ps='${JSON.stringify(scope)}'${dis}>${label}<small>${n?fmt(n)+' conversation'+(n>1?'s':''):NOMATCH}</small></button>`;}
+function scopeBtn(scope,label,big,note){if(!big&&!canPlay(scope))return '';const n=countFor(scope),dis=n?'':` disabled title="${NOMATCH}"`;
+  const key=scope.t==='book'?'b:'+scope.b:scope.t==='story'?'s:'+scope.s:'',sel=ppMulti&&key&&ppSel.has(key)?' sel':'';
+  return `<button class="${big?'':'pp-row'}${sel}" data-ps='${JSON.stringify(scope)}'${key?` data-key="${key}"`:''}${dis}>${label}<small>${note?note+' · ':''}${n?fmt(n)+' conversation'+(n>1?'s':''):NOMATCH}</small></button>`;}
+function selScope(){const b=[],s=[];for(const k of ppSel){const [t,v]=k.split(':');(t==='b'?b:s).push(+v);}return C.normSet(b,s);}
+function renderSel(){const bar=$('#pp-selbar'),n=ppSel.size;bar.classList.toggle('on',ppMulti);
+  $('#pp-multi').classList.toggle('on',ppMulti);$('#pp-multi').setAttribute('aria-pressed',ppMulti);
+  if(!ppMulti)return;const c=n?countFor(selScope()):0;
+  bar.querySelector('span').textContent=n?`${n} selected · ${fmt(c)} conversation${c===1?'':'s'}`:'Pick books and stories to play together';
+  bar.querySelector('[data-selplay]').disabled=!c;bar.querySelector('[data-selclear]').disabled=!n;}
 function renderPicker(){
   pp.querySelector('.pp-big').innerHTML=scopeBtn({t:'all'},'Whole Bible',1)+scopeBtn({t:'ot'},'Old Testament',1)+scopeBtn({t:'nt'},'New Testament',1);
-  pp.querySelector('[data-tab="story"]').style.display=hasStories?'':'none';if(!hasStories)ppTab='book';
+  pp.querySelector('[data-tab="story"]').style.display=hasStories?'':'none';pp.querySelector('[data-tab="plan"]').style.display=PLANS.length?'':'none';
+  if(!hasStories&&ppTab!=='book')ppTab='book';
+  $('#pp-q').placeholder=ppTab==='plan'?'Search reading plans':'Search books and stories';
   pp.querySelectorAll('.pp-tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===ppTab));
   const q=norm($('#pp-q').value);let html='';
   if(ppTab==='book'){const rows=B.map((b,i)=>({b,i})).filter(x=>!q||norm(x.b.n).includes(q));
     html=rows.length?`<div class="pp-grid">${rows.map(x=>scopeBtn({t:'book',b:x.i},x.b.n)).join('')}</div>`:'';}
+  else if(ppTab==='plan'){for(const k of ['plan','challenge']){const rows=PLANS.map((x,i)=>({x,i})).filter(r=>r.x.k===k&&canPlay({t:'plan',p:r.i})&&(!q||norm(r.x.t).includes(q)||norm(r.x.d).includes(q)));
+      if(rows.length)html+=`<div class="pp-grp">${k==='plan'?'Reading plans':'Challenges'}</div><div class="pp-grid">${rows.map(r=>scopeBtn({t:'plan',p:r.i},r.x.t,0,r.x.d)).join('')}</div>`;}}
   else{let last=-1;const rows=STORIES.map((s,i)=>({s,i})).filter(x=>x.s.n>0&&canPlay({t:'story',s:x.i})&&(!q||norm(x.s.t).includes(q)||norm(B[x.s.b].n).includes(q)));
     for(const x of rows){if(x.s.b!==last){if(last>=0)html+='</div>';html+=`<div class="pp-grp">${B[x.s.b].n}</div><div class="pp-grid">`;last=x.s.b;}html+=scopeBtn({t:'story',s:x.i},x.s.t);}
     if(last>=0)html+='</div>';}
-  $('#pp-list').innerHTML=html||'<div class="pp-grp">Nothing matches.</div>';
+  $('#pp-list').innerHTML=html||'<div class="pp-grp">Nothing matches.</div>';renderSel();
   const f=UI.st,filtered=SET.filters==='apply'&&UI.okV.some(x=>!x);
   $('#pp-note').textContent=filtered||(f.sph&&f.sph.size)?'Counts follow your current filters. Reset filters to play everything.':'';}
 function openPicker(){if(S)return;renderPicker();pp.classList.add('open');setTimeout(()=>$('#pp-q').focus({preventScroll:true}),60);}
 function closePicker(){pp.classList.remove('open');}
 pp.addEventListener('click',e=>{if(e.target.closest('[data-ppclose]')){closePicker();return;}
   const tab=e.target.closest('[data-tab]');if(tab){ppTab=tab.dataset.tab;renderPicker();return;}
-  const b=e.target.closest('[data-ps]');if(b&&!b.disabled){closePicker();start(JSON.parse(b.dataset.ps),{paused:true});}});
+  if(e.target.closest('#pp-multi')){ppMulti=!ppMulti;renderPicker();return;}
+  if(e.target.closest('[data-selclear]')){ppSel.clear();renderPicker();return;}
+  if(e.target.closest('[data-selplay]')){const sc=selScope();if(!countFor(sc))return;closePicker();ppSel.clear();start(sc,{paused:true});return;}
+  const b=e.target.closest('[data-ps]');if(!b||b.disabled)return;
+  /* in "Select several", books and stories toggle; plans and the big three still play straight away */
+  if(ppMulti&&b.dataset.key){const k=b.dataset.key;ppSel.has(k)?ppSel.delete(k):ppSel.add(k);b.classList.toggle('sel',ppSel.has(k));renderSel();return;}
+  closePicker();start(JSON.parse(b.dataset.ps),{paused:true});});
 $('#pp-q').addEventListener('input',renderPicker);
 $('#pp-q').addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closePicker();}
   if(e.key==='Enter'){const b=pp.querySelector('[data-ps]:not([disabled]).pp-row');if(b)b.click();}});
@@ -258,6 +276,8 @@ function hits(q){q=norm(q||'');if(q.length<2)return [];const out=[];
   const ss=STORIES.map((s,i)=>[score(s.t),i]).filter(x=>x[0]&&STORIES[x[1]].n>0).sort((a,b)=>b[0]-a[0]);
   for(const [,i] of bs){if(out.length>=2)break;add({t:'book',b:i},B[i].n);}
   for(const [,i] of ss){if(out.length>=2)break;add({t:'story',s:i},STORIES[i].t);}
+  const ps=PLANS.map((p,i)=>[score(p.t),i]).filter(x=>x[0]).sort((a,b)=>b[0]-a[0]);
+  for(const [,i] of ps){if(out.length>=3)break;add({t:'plan',p:i},PLANS[i].t+' (plan)');}
   return out;}
 
 /* links: #play=… opens the scope's first frame paused with a big ▶ (browsers need a click for full screen) */

@@ -18,6 +18,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import stories as story_mod  # noqa: E402
+import plans as plan_mod  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
 GH = pathlib.Path.home() / "Documents/GitHub/SourceViewBible"
@@ -247,16 +248,19 @@ def main():
         st = story_mod.load_stories(a.stories, books)
         span_story, unassigned = story_mod.assign(out_spans, st)
         print(f"stories: {len(st)}, with speeches: {sum(1 for s in st if s['n'])}, unassigned speeches: {unassigned}")
+        pl = plan_mod.load_plans(a.stories.parent, st)
+        print(f"reading plans: {len(pl or [])}")
         st = story_mod.public(st)
     else:
         print(f"warning: {a.stories} not found; writing no stories")
         st, span_story = [], []
+        pl = None
     data = {
         "meta": {"voices": len(V), "speakers": len(speakers), "pairs": len(out_pairs), "speeches": len(S),
                  "words": con.execute("select count(*) from words").fetchone()[0], "source": "SourceView unified database v1.1.0"},
         "books": books, "spheres": SPHERES, "vocations": vocations, "eras": [{"k": e["k"], "label": e["label"]} for e in eras],
         "voices": out_voices, "pairs": out_pairs, "spans": out_spans, "devotions": devs,
-        "stories": st, "spanStory": span_story,
+        "stories": st, "spanStory": span_story, "plans": pl or [],
     }
     (HERE / "data").mkdir(exist_ok=True)
     (HERE / "data/rel.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
