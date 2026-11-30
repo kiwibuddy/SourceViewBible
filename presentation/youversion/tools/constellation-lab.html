@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- Standalone check for src/constellation.js with a minimal SV3D stand-in.
+     Serve the deck folder over http, then open /tools/constellation-lab.html (?t=4 freezes at 4 s). -->
+<html lang="en"><head><meta charset="utf-8"><title>Constellation lab</title>
+<style>html,body{margin:0;height:100%;background:#0C1412;overflow:hidden}.gl{position:fixed;inset:0}</style></head>
+<body>
+<section class="slide active"><div class="gl" data-gl="constellation"></div></section>
+<script src="../vendor/three.min.js"></script>
+<script>
+const FREEZE=parseFloat(new URLSearchParams(location.search).get('t'));
+fetch('../data/network.json').then(r=>r.json()).then(net=>{
+  window.SV_DATA={network:net};
+  window.SV3D={register(name,factory){
+    const host=document.querySelector('.gl');
+    const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+    renderer.setPixelRatio(1);renderer.outputEncoding=THREE.sRGBEncoding;
+    renderer.domElement.style.cssText='width:100%;height:100%;display:block';host.appendChild(renderer.domElement);
+    const sc=factory({THREE,renderer,params:{still:!isNaN(FREEZE)}});
+    const size=()=>{const r=host.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);renderer.setSize(Math.round(r.width*d),Math.round(r.height*d),false);sc.resize(r.width,r.height);};
+    size();addEventListener('resize',size);
+    const t0=performance.now();
+    (function loop(){const t=isNaN(FREEZE)?(performance.now()-t0)/1000:FREEZE;sc.update(t,1/60);renderer.render(sc.scene,sc.camera);
+      if(isNaN(FREEZE))requestAnimationFrame(loop);else document.title='ready';})();
+  }};
+  const s=document.createElement('script');s.src='../src/constellation.js';document.body.appendChild(s);
+});
+</script>
+</body></html>

@@ -1,0 +1,8 @@
+# local clips are large; copy them from SVB-Reader/Marketing/ads/out
+media/video/
+.cache/
+# private meeting notes, never commit
+PREP-BRIEF.md
+PREP-BRIEF.html
+dist/
+.vercel/

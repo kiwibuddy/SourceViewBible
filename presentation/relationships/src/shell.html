@@ -1,0 +1,64 @@
+<div id="bg"></div>
+<canvas id="gl" aria-label="A 3D constellation of every voice in the Bible and who they speak to. Use search or the list view for an accessible version."></canvas>
+<div id="labels"></div>
+
+<header id="top" class="glass">
+  <div class="brand"><img data-logo alt="SourceView"><b>SourceView</b><i>Relationships</i></div>
+  <div id="search-wrap">
+    <input id="search" type="search" autocomplete="off" spellcheck="false" placeholder="Search a voice or any word: joy, faith, king…" aria-label="Search voices">
+    <kbd>/</kbd>
+    <div id="results" class="glass" role="listbox"></div>
+  </div>
+  <div class="tb">
+    <button class="tbtn" id="btn-list" title="List view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span class="lbl">List</span></button>
+    <button class="tbtn" id="btn-about" title="How this was made"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg><span class="lbl">About</span></button>
+    <button class="tbtn" id="btn-full" title="Full screen (F)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </div>
+</header>
+
+<aside id="rail" class="glass">
+  <div class="rail-head"><div class="count" id="count">…</div></div>
+  <div class="rail-body" id="filters"></div>
+  <div class="rail-foot"><button id="reset">Reset filters</button><button id="rail-hide">Hide ←</button></div>
+</aside>
+<button id="rail-toggle" class="glass tbtn" aria-label="Show filters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span>Filters</span><span class="arr">→</span></button>
+
+<div id="focus-chip" class="glass"><i></i><span></span><button aria-label="Clear focus">✕</button></div>
+<div id="intro"><h1>Every voice, every conversation.</h1><p id="intro-sub"></p></div>
+<div id="tip" class="glass"></div>
+
+<div id="legend" class="glass">
+  <div class="row" style="color:var(--god)"><i></i>God</div>
+  <div class="row" style="color:var(--lead)"><i></i>Main characters</div>
+  <div class="row" style="color:var(--else)"><i></i>Everyone else</div>
+  <div class="row" style="color:var(--narr)"><i></i>Narrator</div>
+  <div class="row" style="color:var(--listener)"><i class="ring"></i>Spoken to, never speaks</div>
+  <div class="hint">Size = words spoken · thread = they spoke<br>Drag to orbit · scroll to zoom · click anything</div>
+</div>
+
+<section id="panel" class="glass" aria-live="polite"><div class="grab" aria-hidden="true"></div><button class="exp" aria-label="Expand the panel to the full window" title="Expand to the full window (E)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path class="i-out" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/><path class="i-in" d="M4 14h6v6M20 10h-6V4M10 14l-7 7M14 10l7-7"/></svg></button><button class="x" aria-label="Close and return to the constellation">✕</button><div id="pbody"></div></section>
+<div id="verse" aria-hidden="true">
+  <div class="vback" data-vclose></div>
+  <section class="vbox glass" role="dialog" aria-modal="true" aria-labelledby="vref">
+    <button class="x" data-vclose aria-label="Close the verse">✕</button>
+    <div class="vscroll"><div class="p-kicker" id="vkick"><i></i>Verse</div><h2 class="vref" id="vref"></h2><div class="vwho" id="vwho"></div><div class="vtext" id="vtext"></div></div>
+    <footer class="vfoot">
+      <div class="vnav"><button class="btn" id="vprev" aria-label="Previous">‹ Prev</button><span id="vpos"></span><button class="btn" id="vnext" aria-label="Next">Next ›</button></div>
+      <div class="vcred"><span>NLT text © Tyndale House Foundation, from Tyndale’s NLT API · colours: SourceView</span><a id="vbc" target="_blank" rel="noopener">Bible.com ↗</a></div>
+    </footer>
+  </section>
+</div>
+<div id="video" aria-hidden="true">
+  <div class="vback" data-vidclose></div>
+  <section class="vidbox" role="dialog" aria-modal="true" aria-labelledby="vidttl">
+    <header class="vidhead"><div class="vidt"><div class="p-kicker" style="--c:#F2EAE0"><i></i>Sphere teaching · David Joel Hamilton</div><h3 id="vidttl"></h3><small id="vidsub"></small></div>
+      <div class="vidbtns"><button class="btn" id="vidfs">⤢ Full screen</button><button class="vx" aria-label="Close the video">✕</button></div></header>
+    <div class="vidframe" id="vidframe"></div>
+    <footer class="vidfoot"><span>Full screen keeps the ✕ on screen · Esc or Back also closes</span><a id="vidyt" target="_blank" rel="noopener">Open on YouTube ↗</a></footer>
+  </section>
+</div>
+<section id="sheet" class="glass"><header><span>Voices in view</span><button class="tbtn" data-close>Close ✕</button></header><div class="scroll" id="sheet-body"></div></section>
+<section id="about" class="glass" style="position:fixed;inset:84px 16px 16px auto;width:min(620px,calc(100vw - 32px));z-index:13;border-radius:20px;display:none;flex-direction:column;overflow:hidden">
+  <header style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line);font:400 26px var(--display)"><span>How this was made</span><button class="tbtn" data-close>Close ✕</button></header>
+  <div class="scroll" id="about-body"></div>
+</section>
