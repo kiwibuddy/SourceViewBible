@@ -90,7 +90,33 @@ function playHash(D,scope,opts){const o=opts||{};let p;
   let h='play='+p;if(o.s&&o.s!==1)h+='&s='+o.s;if(o.g)h+='&g=1';if(o.cap!==undefined&&o.cap!==3)h+='&cap='+o.cap;if(o.at)h+='&at='+o.at;
   return h;}
 
-const API={SPEEDS,TARGET,AFTERGLOW,scopeSpans,castOf,scopeTitle,scopeKind,baseDuration,baseStarts,defaultFactor,
+/* ── heat and memory: a strike sets heat to 1; heat decays (time constant tau, screen seconds) toward a
+   memory floor that grows with how often a star or thread has fired. maxCount is taken over the whole
+   scope, so floors never shift mid-run. ── */
+function createMemory(D,idx){const N=D.voices.length,E=D.pairs.length,PO=pairOf(D);
+  const hits=si=>{const s=D.spans[si],to=others(D,si),edges=[];
+    for(const t of to){const e=PO.get(s[0]+'-'+t);if(e!==undefined&&!edges.includes(e))edges.push(e);}return {from:s[0],to,edges};};
+  const nc=new Uint32Array(N),ec=new Uint32Array(E);let maxNode=0,maxEdge=0;
+  for(const si of idx){const h=hits(si);if(h.from>=0)nc[h.from]++;for(const t of h.to)nc[t]++;for(const e of h.edges)ec[e]++;}
+  for(const x of nc)if(x>maxNode)maxNode=x;for(const x of ec)if(x>maxEdge)maxEdge=x;
+  const nCount=new Uint32Array(N),eCount=new Uint32Array(E),nh=new Float32Array(N),eh=new Float32Array(E);
+  const M={maxNode,maxEdge,nodeHeat:new Float32Array(N),edgeHeat:new Float32Array(E),fired:new Uint8Array(N)};
+  const floor=(c,max)=>c>0?0.12+0.28*Math.log1p(c)/Math.log1p(Math.max(1,max)):0;
+  function count(k){const h=hits(idx[k]);if(h.from>=0){nCount[h.from]++;M.fired[h.from]=1;}
+    for(const t of h.to){nCount[t]++;M.fired[t]=1;}for(const e of h.edges)eCount[e]++;return h;}
+  M.fire=k=>{const h=count(k);if(h.from>=0)nh[h.from]=1;for(const t of h.to)nh[t]=1;for(const e of h.edges)eh[e]=1;
+    M.nodeHeat.set(nh);M.edgeHeat.set(eh);return {from:h.from,to:h.to,edges:h.edges,ripple:h.to.length===0};};
+  M.step=(dt,tau,paused,tNow)=>{const decay=!paused&&Number.isFinite(tau),a=decay?Math.exp(-dt/tau):1,
+      breath=paused?1+0.1*Math.sin(2*Math.PI*0.25*tNow):1;
+    for(let i=0;i<N;i++){if(!nCount[i]){M.nodeHeat[i]=nh[i];continue;}const f=floor(nCount[i],maxNode);if(decay)nh[i]=f+(nh[i]-f)*a;M.nodeHeat[i]=nh[i]*breath;}
+    for(let e=0;e<E;e++){if(!eCount[e]){M.edgeHeat[e]=eh[e];continue;}const f=floor(eCount[e],maxEdge);if(decay)eh[e]=f+(eh[e]-f)*a;M.edgeHeat[e]=eh[e]*breath;}};
+  M.scrubTo=k=>{nCount.fill(0);eCount.fill(0);M.fired.fill(0);for(let j=0;j<Math.min(k,idx.length);j++)count(j);
+    for(let i=0;i<N;i++)nh[i]=floor(nCount[i],maxNode);for(let e=0;e<E;e++)eh[e]=floor(eCount[e],maxEdge);
+    M.nodeHeat.set(nh);M.edgeHeat.set(eh);};
+  M.count=i=>nCount[i];
+  return M;}
+
+const API={SPEEDS,TARGET,AFTERGLOW,createMemory,scopeSpans,castOf,scopeTitle,scopeKind,baseDuration,baseStarts,defaultFactor,
   speechSphere,others,caption,density,ticks,parsePlayHash,playHash};
 if(typeof module==='object'&&module.exports)module.exports=API;else root.PLAY_CORE=API;
 })(typeof window!=='undefined'?window:globalThis);

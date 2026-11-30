@@ -161,3 +161,72 @@ test('playHash round-trips every scope type', () => {
   assert.equal(C.playHash(D, { t: 'book', b: 0 }, { s: 2, g: 1, cap: 1, at: 7 }), 'play=book:GEN&s=2&g=1&cap=1&at=7');
   assert.equal(C.playHash(D, { t: 'all' }, { s: 1, g: 0, cap: 3, at: 0 }), 'play=all');
 });
+
+/* ── Task 3: heat and memory ── */
+const ALL8 = Int32Array.from([0, 1, 2, 3, 4, 5, 6, 7]);
+const fl = (c, max) => 0.12 + 0.28 * Math.log1p(c) / Math.log1p(max);
+
+test('memory: max counts come from the whole scope', () => {
+  const M = C.createMemory(fixture(), ALL8);
+  assert.equal(M.maxNode, 6); // Moses
+  assert.equal(M.maxEdge, 3); // God–Moses
+});
+
+test('memory: fire sets heat 1 and counts', () => {
+  const M = C.createMemory(fixture(), ALL8), r = M.fire(0);
+  assert.deepEqual(r, { from: 0, to: [1], edges: [0], ripple: false });
+  assert.equal(M.nodeHeat[0], 1);
+  assert.equal(M.nodeHeat[1], 1);
+  assert.equal(M.edgeHeat[0], 1);
+  assert.equal(M.nodeHeat[2], 0);
+  assert.equal(M.fired[0] + M.fired[1] + M.fired[2], 2);
+});
+
+test('memory: decay toward floor', () => {
+  const M = C.createMemory(fixture(), ALL8);
+  M.fire(0); M.step(2.5, 2.5, false, 0);
+  const f = fl(1, 6);
+  near(M.nodeHeat[0], f + (1 - f) * Math.exp(-1), 1e-6);
+});
+
+test('memory: floor formula', () => {
+  const M = C.createMemory(fixture(), ALL8);
+  M.fire(0); M.fire(1); M.step(1e4, 2.5, false, 0);
+  near(M.nodeHeat[0], fl(2, 6), 1e-6);   // God: two speeches so far
+  near(M.edgeHeat[0], fl(2, 3), 1e-6);   // God–Moses thread
+  assert.equal(M.nodeHeat[2], 0);         // never fired: dark
+});
+
+test('memory: permanent holds', () => {
+  const M = C.createMemory(fixture(), ALL8);
+  M.fire(0); M.step(10, C.AFTERGLOW.permanent, false, 0);
+  assert.equal(M.nodeHeat[0], 1);
+});
+
+test('memory: paused holds and breathes', () => {
+  const M = C.createMemory(fixture(), ALL8);
+  M.fire(0); M.step(10, 2.5, true, 0);
+  near(M.nodeHeat[0], 1, 1e-6);
+  M.step(0.016, 2.5, true, 1); // a quarter of a 0.25 Hz cycle: +10%
+  near(M.nodeHeat[0], 1.1, 1e-6);
+  assert.equal(M.nodeHeat[2], 0);
+});
+
+test('memory: scrubTo equals firing then fully decaying', () => {
+  const D = fixture(), A = C.createMemory(D, ALL8), B = C.createMemory(D, ALL8);
+  A.scrubTo(5);
+  for (let k = 0; k < 5; k++) B.fire(k);
+  B.step(1e4, 2.5, false, 0); A.step(0.016, 2.5, false, 0);
+  assert.deepEqual([...A.nodeHeat].map((x) => x.toFixed(6)), [...B.nodeHeat].map((x) => x.toFixed(6)));
+  assert.deepEqual([...A.edgeHeat].map((x) => x.toFixed(6)), [...B.edgeHeat].map((x) => x.toFixed(6)));
+  assert.deepEqual([...A.fired], [...B.fired]);
+  A.scrubTo(0);
+  assert.equal(A.fired.reduce((a, b) => a + b, 0), 0);
+});
+
+test('memory: self-address ripples', () => {
+  const M = C.createMemory(fixture(), ALL8), r = M.fire(2);
+  assert.deepEqual(r, { from: 1, to: [], edges: [], ripple: true });
+  assert.equal(M.edgeHeat.reduce((a, b) => a + b, 0), 0);
+  assert.equal(M.nodeHeat[1], 1);
+});
