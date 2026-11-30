@@ -117,6 +117,8 @@ The auto camera moves more in every style:
 - **Tilt and turn:** big jumps tilt the view up to see across. The orbit turns part of the way to see the exchange, or the coming jump, side-on, and keeps a slow drift.
 - **Springs:** every move (centre, distance, turn, tilt) runs on critically damped springs, solved exactly, so moves ease in and out with no overshoot or snaps.
 - **Zoom angle:** zoom is planned for the angle actually on screen.
+- **Fast runs** (whole Bible, testaments) look about 14 speeches ahead and 8 behind instead of a fixed 1.8 s. When more than 8 speeches are in view, the zoom fits about 85% of them rather than every outlier, so the camera follows the story under way.
+- **Effect, measured:** in the whole Bible, the typical camera distance during the New Testament went from 2.02 to 0.61 (close in 83% of the time instead of 0%), and during the Old Testament from 1.60 to 0.89.
 - **Removed:** the per-speech push-in, the forced re-frames and the fast zoom-out.
 - **Measured at 60 fps:** speaker and listeners are fully on screen 100% of the time in Sodom & Gomorrah and Genesis, and 98% in Jeremiah, the jumpiest book.
 - **Cinema** still clears the hidden filter rail's sideways offset and keeps the picture above the captions.

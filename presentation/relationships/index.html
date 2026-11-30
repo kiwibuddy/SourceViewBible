@@ -1575,19 +1575,25 @@ const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
 /* How much one speech counts in the frame, by screen time: dt = seconds until it starts (> 0 upcoming);
    endedAgo = seconds since it finished (≤ 0 while it's still speaking). Upcoming speeches ramp in over
    `lead` and count fully for the last 0.6 s before they start; finished ones fade over `trail`. */
-function leadWeight(dt,lead,trail,endedAgo){const hold=.6;   /* full weight for the last 0.6 s: the springs need that long to arrive */
+function leadWeight(dt,lead,trail,endedAgo,hold=.6){   /* full weight for the last `hold` s: the springs need that long to arrive */
   if(dt>0)return dt<=hold?1:1-smooth((dt-hold)/(lead-hold));
   if(endedAgo===undefined||endedAgo<=0)return 1;return 1-smooth(endedAgo/trail);}
 /* Plan the shot at base time tb: the exchanges in the look-ahead window, weighted, give a centre (leaning
    toward what's coming), a distance (wide enough for each exchange in proportion to its weight, so a far
    jump eases the camera out before it happens and back in after), how big the coming jump is, and the
    pair of points to view side-on. spb = screen seconds per base second. pos: live star positions. */
-function plan(D,idx,starts,tb,spb,pos,view,th,ph,o){const n=idx.length,lead=o.lead||1.8,trail=o.trail||1.2,minD=o.minDist||.5,maxD=o.maxDist||4,cap=o.maxSpeeches||160;
+function plan(D,idx,starts,tb,spb,pos,view,th,ph,o){const n=idx.length,minD=o.minDist||.5,maxD=o.maxDist||4,cap=o.maxSpeeches||160,crowd=o.crowd||Infinity,q=o.quantile||1;
   if(!n)return {center:[0,0,0],dist:maxD,jump:0,pair:null,k:-1};
   let lo=0,hi=n;while(lo<hi){const m=(lo+hi)>>1;if(starts[m]<=tb)lo=m+1;else hi=m;}const k=lo-1;
-  const E=[];
-  for(let i=k+1;i<n;i++){const dt=(starts[i]-tb)*spb;if(dt>lead)break;E.push({i,w:leadWeight(dt,lead,trail),up:true});}
-  for(let i=Math.min(k,n-1);i>=0;i--){const ago=(tb-starts[i+1])*spb;if(ago>trail)break;E.push({i,w:leadWeight(-1,lead,trail,ago),up:false});}
+  /* in a fast run (whole Bible, testaments) look a set number of speeches ahead and behind, not a set time,
+     so the frame follows the story under way instead of holding wide over everything */
+  let lead=o.lead||1.8,trail=o.trail||1.2;
+  if(Number.isFinite(crowd)){const ka=k+1+crowd,kb=k-Math.ceil(crowd*.6);
+    if(ka<n)lead=Math.max(.05,Math.min(lead,(starts[ka]-tb)*spb));
+    if(kb>=0)trail=Math.max(.05,Math.min(trail,(tb-starts[kb+1])*spb));}
+  const hold=Math.min(.6,lead*.35),E=[];
+  for(let i=k+1;i<n;i++){const dt=(starts[i]-tb)*spb;if(dt>lead)break;E.push({i,w:leadWeight(dt,lead,trail,undefined,hold),up:true});}
+  for(let i=Math.min(k,n-1);i>=0;i--){const ago=(tb-starts[i+1])*spb;if(ago>trail)break;E.push({i,w:leadWeight(-1,lead,trail,ago,hold),up:false});}
   let ent=E.filter(e=>e.w>1e-4);
   if(!ent.length)ent=[{i:Math.max(0,Math.min(n-1,k)),w:1,up:false}];
   if(ent.length>cap){const st=Math.ceil(ent.length/cap);ent=ent.filter((e,j)=>j%st===0||e.i===k);}
@@ -1595,7 +1601,10 @@ function plan(D,idx,starts,tb,spb,pos,view,th,ph,o){const n=idx.length,lead=o.le
   for(const e of ent){const s=D.spans[idx[e.i]],ids=[s[0],...s[1].filter(t=>t!==s[0])];e.pts=ids.map(P);
     e.c=[0,1,2].map(a=>e.pts.reduce((q,p)=>q+p[a],0)/e.pts.length);}
   let W=0;const c=[0,0,0];for(const e of ent){W+=e.w;for(let a=0;a<3;a++)c[a]+=e.c[a]*e.w;}for(let a=0;a<3;a++)c[a]/=W;
-  let dist=minD;for(const e of ent){const d=Math.max(minD,fitDistance(e.pts,c,th,ph,view));dist=Math.max(dist,minD+e.w*(d-minD));}
+  /* wide enough for each exchange in proportion to its weight; with many in view (q < 1), the q-th of them, so
+     one far-off speech doesn't hold the whole shot wide */
+  const need=ent.map(e=>minD+e.w*(Math.max(minD,fitDistance(e.pts,c,th,ph,view))-minD)).sort((a,b)=>a-b);
+  let dist=need.length>8&&q<1?need[Math.min(need.length-1,Math.floor(q*need.length))]:need[need.length-1];dist=Math.max(minD,dist);
   dist=Math.min(maxD,dist);
   const cur=ent.find(e=>e.i===k)||ent.find(e=>!e.up)||ent[0];
   let jump=0,best=null;
@@ -1954,7 +1963,7 @@ function drive(dt,t){if(!S.cs)camInit();const cs=S.cs,spb=1/(S.factor*C.SPEEDS[S
   if(S.phase==='intro'||S.phase==='end'||S.gathered){
     const pts=S.phase==='end'?V.map((v,i)=>i).filter(i=>S.mem.fired[i]).map(pointOf):[...S.cast].map(pointOf);
     tgt=frameFor(pts.length?pts:[...S.cast].map(pointOf));S.phT=1.25;}
-  else{const p=DR.plan(D,S.idx,S.starts,S.tBase,spb,R.pos,safeView(),cs.th.x,cs.ph.x,{lead:1.8,trail:1.2,minDist:.5,maxDist:R.HOME_R()*1.3});
+  else{const p=DR.plan(D,S.idx,S.starts,S.tBase,spb,R.pos,safeView(),cs.th.x,cs.ph.x,{lead:1.8,trail:1.2,minDist:.5,maxDist:R.HOME_R()*1.3,crowd:14,quantile:.85});   /* fast runs follow the story under way */
     tgt={t:p.center,r:p.dist};
     /* turn part of the way toward seeing the exchange, or the coming jump, side-on; only when that changes */
     const key=p.k+'|'+(p.jump>.25?1:0);

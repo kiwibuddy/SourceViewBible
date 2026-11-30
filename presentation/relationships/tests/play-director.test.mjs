@@ -48,6 +48,7 @@ test('gather: a single voice sits at its own place', () => {
 test('gather: 28 voices under 50 ms', () => {
   const D = realData(), cast = Int32Array.from({ length: 28 }, (_, i) => i), inC = new Set(cast);
   const edges = D.pairs.map((p, e) => (inC.has(p.a) && inC.has(p.b) ? e : -1)).filter((e) => e >= 0);
+  DR.gatherLayout(D, cast, edges); // warm up first: the timing is about the layout, not the JIT or a busy machine
   const t0 = performance.now();
   const L = DR.gatherLayout(D, cast, edges);
   assert.ok(performance.now() - t0 < 50);
@@ -179,4 +180,29 @@ test('plan: every weighted exchange near full weight fits on screen', () => {
   const D = fixture(), p = planFor(D, 2.0);
   const pts = [D.voices[4].p, D.voices[1].p];
   assert.ok(p.dist >= DR.fitDistance(pts, p.center, 0, 1.3, planView) - 1e-9);
+});
+
+/* ── fast runs (whole Bible, testaments): look a set number of speeches ahead, and let no outlier set the zoom ── */
+const crowdFor = (D, opts) => {
+  // 40 quick speeches, 0.01 base s apart (100 a second at spb 1): God↔Moses close together, with one far Jesus→Moses
+  const near = [0, 1], idx = Int32Array.from(Array.from({ length: 40 }, (_, i) => (i === 25 ? 6 : near[i % 2])));
+  const starts = Float64Array.from(Array.from({ length: 41 }, (_, i) => i * 0.01));
+  const pos = Float32Array.from(D.voices.flatMap((v) => v.p));
+  return DR.plan(D, idx, starts, 0.105, 1, pos, planView, 0, 1.3, { lead: 1.8, trail: 1.2, minDist: 0.5, maxDist: 4, ...opts });
+};
+
+test('plan: a crowded run with a speech cap frames the local cluster, not everything in 1.8 s', () => {
+  const D = fixture(), wide = crowdFor(D, {}), close = crowdFor(D, { crowd: 8 });
+  assert.ok(close.dist < wide.dist, `${close.dist} !< ${wide.dist}`);
+});
+
+test('plan: with many speeches in view, an outlier does not set the zoom (quantile)', () => {
+  const D = fixture(), all = crowdFor(D, { crowd: 30 }), most = crowdFor(D, { crowd: 30, quantile: 0.85 });
+  assert.ok(most.dist < all.dist, `${most.dist} !< ${all.dist}`);
+});
+
+test('plan: few speeches in view still fit them all, whatever the quantile', () => {
+  const D = fixture();
+  assert.equal(planFor(D, 2.0).dist, DR.plan(D, Int32Array.from([0, 1, 6]), Float64Array.from([0, 1, 2, 3]), 2.0, 1,
+    Float32Array.from(D.voices.flatMap((v) => v.p)), planView, 0, 1.3, { lead: 1.8, trail: 1.2, minDist: 0.5, maxDist: 4, crowd: 14, quantile: 0.85 }).dist);
 });
