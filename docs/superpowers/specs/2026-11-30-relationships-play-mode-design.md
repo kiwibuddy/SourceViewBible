@@ -219,6 +219,20 @@ Opening such a link shows the scope's first frame paused, with a big ▶. Browse
 - Report how many speeches end up unassigned.
 - No new Bible text.
 
+**Calls made after the builder review** (Nathaniel can overturn any of these):
+
+- **Empty stories are hidden.** About 28 stories, mostly Paul's letters and the law sections, get no speeches, because each letter counts as one speech and lands in the letter's first story. The story picker hides them.
+- **Speed has a floor.** 21 books have a single speech, so the per-scope default speed never runs faster than natural speed. A one-speech book plays as one slow strike, not a blink.
+- **The bolt pool holds at extreme speeds.** At whole-Bible 8× (about 290 speeches per second):
+  - strikes shorten to about 0.3 s, and the pool recycles the oldest bolt first;
+  - heat and memory still count every speech, so the picture stays accurate even when not every bolt is drawn.
+
+**Open: where each speech's sphere comes from** (see the question to Nathaniel).
+
+- Spheres are currently stored only as totals per voice and per pair.
+- `build_data.py` reads each speech's sphere (`s["spheres"]`) but doesn't write it out.
+- This affects three things: Spheres colouring for bolts, the density bar's tint, and filtering a run by sphere.
+
 ## Rendering notes (builder's latitude within these)
 
 - **Bolts:** WebGL lines are always 1 px, so bolts need camera-facing **ribbons** (quads) for thickness, or a core line plus glow sprites along the path. Use a fixed pool (about 160 bolts × 12 segments) in one buffer, with no allocation per speech.
