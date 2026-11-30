@@ -21,7 +21,7 @@ Press Play and watch the Bible's conversations happen. Every speech becomes a bo
 ## Non-goals (v1)
 
 - Historical chronology. Order is **Bible (canonical) order**, the order the speeches already sit in. Chronological journeys from SourceView Together (Gospels, David's life) are a possible v2.
-- Sound or music.
+- Sound or music. *(Superseded 2026-12-01: an original soundtrack now plays with Play; see `src/play-music.js` and the README.)*
 - Video export. Screen recording covers it for now.
 - New Bible text. Captions use what the page already has: names, references and the existing short excerpts.
 - Changes to the saved 3D layout (`tools/layout.mjs` output).

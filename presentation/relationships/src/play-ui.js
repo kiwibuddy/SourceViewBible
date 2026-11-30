@@ -12,7 +12,7 @@ const rgb=h=>[1,3,5].map(k=>parseInt(h.slice(k,k+2),16)/255);
 const fmt=n=>Math.round(n).toLocaleString('en-US');
 
 /* settings (the cog edits these; every change applies live) */
-const SET={style:'messages',cap:3,labels:'speaking',arr:'keep',colour:'voices',glow:'medium',camera:'auto',filters:'apply'};
+const SET={music:'auto',style:'messages',cap:3,labels:'speaking',arr:'keep',colour:'voices',glow:'medium',camera:'auto',filters:'apply'};
 
 let S=null;   // the current run
 const active=()=>!!S;
@@ -125,6 +125,7 @@ function end(){S.phase='end';
 
 /* ── transport ── */
 function setPaused(p){if(!S)return;S.paused=p;$('#cine-big').classList.remove('on');
+  if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(h=>h.pause&&h.pause(S,p));
   if(!p){if(S.phase==='end'){replay();return;}if(S.cam==='free'&&SET.camera==='auto'){S.cam='auto';camInit();$('#cine-auto').classList.remove('on');}enterFull();}
   showControls();}
 function step(d){if(!S)return;const k=Math.max(0,Math.min(S.n-1,(S.cur<0?-1:S.cur)+d));if(k===S.cur&&S.cur>=0)return;
@@ -249,6 +250,7 @@ if(fromHash){const o=fromHash;try{history.replaceState(history.state,'',location
 /* ── the cog: every setting applies live ── */
 const COG=[
   ['style','Style',[['messages','Messages'],['neural','Neural'],['lightning','Lightning']]],
+  ['music','Music',[['auto','Auto'],['off','Off'],...(window.PLAY_MUSIC?PLAY_MUSIC.TRACKS.map(x=>[x.id,x.title]):[])]],
   ['cap','Captions',[[0,'Off'],[1,'Names'],[2,'Names + reference'],[3,'+ Excerpt']]],
   ['labels','Star labels',[['off','Off'],['speaking','Speaking now'],['cast','Whole cast']]],
   ['arr','Arrangement',[['keep','Keep places'],['gather','Gather the cast']]],
@@ -294,6 +296,7 @@ window.PLAY_HOOKS.push({frame:()=>syncCaption(),start:()=>{if(S){S.capKey='';}$(
   exit:()=>{toggleCog(false);body.classList.remove('idle');},
   key:(e,s)=>{const k=e.key;
     if(k==='c'||k==='C'){setOpt('cap',(SET.cap+1)%4);return true;}
+    if(k==='m'||k==='M'){setOpt('music',SET.music==='off'?'auto':'off');return true;}
     if(k==='s'||k==='S'){const L=['messages','neural','lightning'];setOpt('style',L[(L.indexOf(SET.style)+1)%3]);return true;}
     if(k==='g'||k==='G'){if(gatherOK())setOpt('arr',SET.arr==='gather'?'keep':'gather');return true;}
     if(k==='h'||k==='H'){if(SET.colour==='heat')setOpt('colour',s.prevColour||'voices');else{s.prevColour=SET.colour;setOpt('colour','heat');}return true;}
@@ -328,8 +331,35 @@ window.PLAY_HOOKS.push({
       if(e>=1){R.setPositions(null);outAnim=0;}else{R.setPositions(a);outAnim=requestAnimationFrame(go);}};
     outAnim=requestAnimationFrame(go);}});
 
+/* ── soundtrack: original scores (music/, listed in play-music.js) chosen by the scope's genre. It fades in
+   with Play, fades out on pause, moves to the next suitable track when one ends, and each run starts on a
+   different track. Browsers allow sound only after a click; pressing Play or the big ▶ is that click. ── */
+const MU=window.PLAY_MUSIC;let audio=null,runN=0,fadeT=0;
+function fadeTo(vol,ms,then){if(!audio)return;clearInterval(fadeT);const v0=audio.volume,t0=performance.now();
+  fadeT=setInterval(()=>{const x=Math.min(1,(performance.now()-t0)/ms);try{audio.volume=Math.max(0,Math.min(1,v0+(vol-v0)*x));}catch(e){}
+    if(x>=1){clearInterval(fadeT);if(then)then();}},40);}
+function trackSrc(tr){return new URL(tr.file,location.href).href;}
+function musicPlay(s){const pl=s&&s.playlist;if(!pl||!pl.length){musicStop();return;}const tr=pl[s.trackI%pl.length];
+  if(!audio){audio=new Audio();audio.preload='auto';
+    audio.addEventListener('ended',()=>{if(S&&S.playlist&&S.playlist.length){S.trackI++;audio.currentTime=0;musicPlay(S);}});}
+  if(audio.src!==trackSrc(tr)){audio.src=trackSrc(tr);}
+  if(audio.paused){try{audio.volume=0;}catch(e){}}
+  const pr=audio.play();if(pr&&pr.then)pr.then(()=>fadeTo(.7,1500)).catch(()=>{});}
+function musicPause(now){if(!audio||audio.paused)return;if(now){clearInterval(fadeT);audio.pause();}else fadeTo(0,700,()=>audio.pause());}
+function musicStop(){if(audio&&!audio.paused)fadeTo(0,900,()=>audio.pause());}
+function musicChoose(s,keep){if(!MU)return;const pl=MU.playlist(MU.TRACKS,SET.music,MU.genreOf(D,s.scope,s.idx),keep?0:runN++);
+  /* a restart or a settings change keeps the current track playing if it still fits */
+  const cur=audio&&!audio.paused?pl.findIndex(x=>trackSrc(x)===audio.src):-1;
+  s.playlist=pl;s.trackI=cur>=0?cur:0;if(!pl.length){musicStop();return;}
+  if(!s.paused&&cur<0){if(audio&&!audio.paused)fadeTo(0,600,()=>{audio.pause();audio.currentTime=0;musicPlay(s);});else{if(audio)audio.currentTime=0;musicPlay(s);}}}
+window.PLAY_HOOKS.push({
+  start:(s,opts)=>musicChoose(s,!!opts.restart),
+  pause:(s,p)=>{if(p)musicPause(document.hidden);else musicPlay(s);},
+  setting:(s,k)=>{if(k==='music')musicChoose(s,true);},
+  exit:()=>musicStop()});
+
 window.REL_PLAY={start,exit,active,countFor,SET,openPicker,hits,writePlayHash,toggleCog,
   debug:()=>S?{k:S.k,cur:S.cur,n:S.n,t:+S.tBase.toFixed(2),paused:S.paused,phase:S.phase,speed:C.SPEEDS[S.speed],factor:+S.factor.toFixed(3),cam:S.cam,
     live:FX.stats().live,bloom:FX.stats().bloom,frameMs:FX.stats().frameMs,cast:S.cast.length}:null,
-  _state:()=>S,_hooks:{setPaused,step,speed,showControls,drawDensity,syncBar}};
+  _state:()=>S,_audio:()=>audio,_hooks:{setPaused,step,speed,showControls,drawDensity,syncBar}};
 })();
