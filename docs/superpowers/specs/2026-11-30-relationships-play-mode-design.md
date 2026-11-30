@@ -1,6 +1,6 @@
 # SourceView Relationships: Play mode ("Lightning")
 
-Status: draft for Nathaniel's approval · 2026-11-30
+Status: built 2026-12-01 (plan: docs/superpowers/plans/2026-12-01-relationships-play-mode.md) · designed 2026-11-30
 Applies to: `presentation/relationships/` (live at https://sourceview-relationships.vercel.app)
 
 ## Intent
