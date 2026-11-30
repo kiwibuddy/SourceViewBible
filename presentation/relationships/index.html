@@ -442,6 +442,33 @@ body.cinema.idle{cursor:none}
   #cb-ticks span{display:none}
 }
 
+/* ── Play picker ── */
+#play-picker{position:fixed;left:50%;top:50%;transform:translate(-50%,-48%);z-index:20;width:min(720px,calc(100vw - 32px));max-height:min(780px,calc(100vh - 48px));border-radius:22px;display:none;flex-direction:column;overflow:hidden;opacity:0;transition:opacity .3s,transform .4s var(--out)}
+#play-picker.open{display:flex;opacity:1;transform:translate(-50%,-50%)}
+#play-picker header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:18px 20px 12px}
+#play-picker header span{display:block;font:400 30px/1.05 var(--display);color:#fff}
+#play-picker header small{display:block;margin-top:6px;font:600 12.5px var(--sans);color:var(--ink-3)}
+.pp-big{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 20px 14px}
+.pp-big button{padding:14px 14px 12px;border-radius:14px;border:1px solid var(--line-2);background:rgba(255,255,255,.04);text-align:left;font:700 15px var(--sans);color:var(--ink)}
+.pp-big button small,.pp-row small{display:block;margin-top:4px;font:600 11.5px var(--sans);color:var(--ink-3)}
+.pp-big button:hover:not(:disabled),.pp-row:hover:not(:disabled){background:rgba(70,217,160,.12);border-color:rgba(70,217,160,.4)}
+.pp-bar{display:flex;gap:10px;align-items:center;padding:0 20px 10px;flex-wrap:wrap}
+.pp-tabs{display:flex;background:rgba(255,255,255,.05);border-radius:999px;padding:3px}
+.pp-tabs button{padding:7px 14px;border-radius:999px;font:700 12.5px var(--sans);color:var(--ink-2)}
+.pp-tabs button.on{background:var(--acc);color:#0C1412}
+#pp-q{flex:1;min-width:160px;height:36px;border-radius:999px;border:1px solid var(--line-2);background:rgba(0,0,0,.25);padding:0 14px;font:600 13px var(--sans);outline:none}
+#pp-q:focus{border-color:var(--acc)}
+.pp-list{flex:1;overflow:auto;padding:4px 20px 16px;min-height:160px}
+.pp-grp{margin:12px 0 6px;font:700 10.5px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+.pp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.pp-row{width:100%;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.03);text-align:left;font:600 13.5px var(--sans);color:var(--ink)}
+.pp-row:disabled,.pp-big button:disabled{opacity:.35;cursor:not-allowed}
+#pp-note{padding:10px 20px 14px;border-top:1px solid var(--line);font:600 12px var(--sans);color:var(--ink-3)}
+#pp-note:empty{display:none}
+.playrow{margin:-6px 0 18px}
+.btn.play-link{border-color:rgba(70,217,160,.5);color:var(--acc)}
+@media (max-width:600px){.pp-big{grid-template-columns:1fr 1fr 1fr}.pp-big button{font-size:13px;padding:10px}#play-picker header span{font-size:24px}}
+
 </style>
 </head>
 <body>
@@ -457,6 +484,7 @@ body.cinema.idle{cursor:none}
     <div id="results" class="glass" role="listbox"></div>
   </div>
   <div class="tb">
+    <button class="tbtn" id="btn-play" title="Play the conversations (P)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg><span class="lbl">Play</span></button>
     <button class="tbtn" id="btn-list" title="List view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span class="lbl">List</span></button>
     <button class="tbtn" id="btn-about" title="How this was made"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg><span class="lbl">About</span></button>
     <button class="tbtn" id="btn-full" title="Full screen (F)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
@@ -504,6 +532,13 @@ body.cinema.idle{cursor:none}
     <footer class="vidfoot"><span>Full screen keeps the ✕ on screen · Esc or Back also closes</span><a id="vidyt" target="_blank" rel="noopener">Open on YouTube ↗</a></footer>
   </section>
 </div>
+<section id="play-picker" class="glass" role="dialog" aria-modal="true" aria-labelledby="pp-ttl">
+  <header><div><span id="pp-ttl">Play the conversations</span><small>Every speech as lightning, in Bible order</small></div><button class="tbtn" data-ppclose>Close ✕</button></header>
+  <div class="pp-big"></div>
+  <div class="pp-bar"><div class="pp-tabs"><button data-tab="book" class="on">Books</button><button data-tab="story">Stories</button></div><input id="pp-q" type="search" autocomplete="off" placeholder="Search books and stories" aria-label="Search books and stories"></div>
+  <div class="pp-list" id="pp-list"></div>
+  <footer id="pp-note"></footer>
+</section>
 <div id="cinema" aria-hidden="true">
   <div id="cine-title"><h2></h2><p></p></div>
   <div id="cine-cap" aria-live="polite"><div class="who"></div><div class="ref"></div><div class="ex"></div><div class="cred">NLT © Tyndale House Foundation</div></div>
@@ -909,10 +944,12 @@ function search(){const q=norm($('#search').value);const box=$('#results');if(!q
       const exactVoice=hits.length&&hits[0].t==='v'&&norm(hits[0].n)===q,at=wh.length&&wh[0].exact?(exactVoice?1:0):Math.min(2,hits.length);
       hits.splice(at,0,...wh);hits=hits.slice(0,9);}
     else loadWords().then(()=>{if(norm($('#search').value)===q)search();}).catch(()=>{});}
-  box.innerHTML=hits.length?hits.map((h,k)=>h.t==='w'?`<button class="res${k===sel?' sel':''}" data-k="${k}"><span class="kind">Word</span><span class="nm read">${esc(h.f)}</span><span class="meta">${fmt(h.n)} times</span></button>`:h.t==='v'?`<button class="res${k===sel?' sel':''}" data-k="${k}"><span class="dot" style="color:${RC[V[h.i].r]}"></span><span class="nm">${esc(h.n)}</span><span class="meta">${hits.filter(x=>x.t==='v'&&x.n===h.n).length>1?esc(whereOf(h.i))+' · ':''}${V[h.i].w?fmt(V[h.i].w)+' words':'spoken to '+V[h.i].heard+'×'}</span></button>`
+  if(window.REL_PLAY&&REL_PLAY.hits){const ph=REL_PLAY.hits(q);if(ph.length)hits=hits.slice(0,9-ph.length).concat(ph);}
+  box.innerHTML=hits.length?hits.map((h,k)=>h.t==='play'?`<button class="res${k===sel?' sel':''}" data-k="${k}"><span class="kind">Play</span><span class="nm">${esc(h.n)}</span><span class="meta">${fmt(h.c)} conversations</span></button>`:h.t==='w'?`<button class="res${k===sel?' sel':''}" data-k="${k}"><span class="kind">Word</span><span class="nm read">${esc(h.f)}</span><span class="meta">${fmt(h.n)} times</span></button>`:h.t==='v'?`<button class="res${k===sel?' sel':''}" data-k="${k}"><span class="dot" style="color:${RC[V[h.i].r]}"></span><span class="nm">${esc(h.n)}</span><span class="meta">${hits.filter(x=>x.t==='v'&&x.n===h.n).length>1?esc(whereOf(h.i))+' · ':''}${V[h.i].w?fmt(V[h.i].w)+' words':'spoken to '+V[h.i].heard+'×'}</span></button>`
     :`<button class="res${k===sel?' sel':''}" data-k="${k}"><span class="kind">${h.t==='voc'?'Vocation':'Book'}</span><span class="nm">${esc(h.n)}</span><span class="meta">filter</span></button>`).join(''):'<div class="res"><span class="meta">No voice matches. Try a shorter name.</span></div>';
   box.classList.add('open');}
 function choose(h){if(!h)return;$('#results').classList.remove('open');$('#search').value='';$('#search').blur();
+  if(h.t==='play'){if(!REL_PLAY.start(h.scope))REL_PLAY.openPicker();return;}
   if(h.t==='w'){enterWord([h.f],true,h.f);}else if(h.t==='v'){openVoice(h.i);}else if(h.t==='voc'){st.voc=new Set([h.i]);renderFilters();apply();$('#rail').classList.remove('closed');}
   else{st.books=new Set([h.i]);st.test='all';renderFilters();apply();$('#rail').classList.remove('closed');}}
 $('#search').addEventListener('input',search);
@@ -1215,6 +1252,7 @@ function openVoice(i,fly=true){const v=V[i],c=RC[v.r];openState={t:'v',i};focus(
   const html=`<div class="p-kicker" style="--c:${c}"><i></i>${R1[v.r]}${v.rank?` · #${v.rank} by words`:''}</div>
     <h2 class="p-name${v.n.length>22?' sm':''}">${esc(v.n)}</h2><div class="tags">${tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>${booksHTML}
     ${statHTML([[v.w,'words spoken'],[v.sp,'speeches'],[v.heard,'times spoken to'],[adj[i].length,'conversation partners']])}
+    ${window.REL_PLAY?`<div class="playrow"><button class="btn play-link" data-play="voice:${i}">▶ Play their conversations</button></div>`:''}
     ${WD?wordSectionVoice(i):''}
     ${v.ins.length?`<div class="ins${WD?' sec':''}" style="--c:${c}">${v.ins.map(t=>`<div class="in">${esc(t)}</div>`).join('')}</div>`:''}
     ${top.length?`<div class="sec"><h5>Who they spoke with <em>speeches out → ← in</em></h5><div class="two"><div>${egoSVG(i,top)}</div><div class="plist">${plist}</div></div></div>`:''}
@@ -1239,6 +1277,7 @@ function openPair(e,showAll=false){const p=P[e],A=V[p.a],Bv=V[p.b],ca=RC[A.r],cb
     <div class="duo"><div class="who" style="--c:${ca}"><small>${R1[A.r]}</small><button data-voice="${p.a}"><b>${esc(A.n)}</b></button></div><div class="arr">⇄</div>
       <div class="who" style="--c:${cb}"><small>${R1[Bv.r]}</small><button data-voice="${p.b}"><b>${esc(Bv.n)}</b></button></div></div>
     ${statHTML([[p.ab,`${A.n.split(' ')[0]} → ${Bv.n.split(' ')[0]}`],[p.ba,`${Bv.n.split(' ')[0]} → ${A.n.split(' ')[0]}`],[p.wab+p.wba,'words between them'],[p.books.length,'books']])}
+    ${window.REL_PLAY?`<div class="playrow"><button class="btn play-link" data-play="pair:${p.a}.${p.b}">▶ Play their conversations</button></div>`:''}
     <div class="sec"><h5>Who does the talking</h5><div class="balance"><span style="flex:${p.wab||0.001};background:${ca}"></span><span style="flex:${p.wba||0.001};background:${cb}"></span></div>
       <div class="blab"><span>${esc(A.n)} ${Math.round(100*p.wab/tot)}%</span><span>${esc(Bv.n)} ${Math.round(100*p.wba/tot)}%</span></div></div>
     ${WD?wordSectionPair(e):''}
@@ -1713,7 +1752,7 @@ function fireAt(k,t){const si=S.idx[k],h=S.mem.fire(k),c=colourOf(si),rate=S.fac
   if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(x=>x.fire&&x.fire(S,k,t));}
 function frame(dt,t){if(!S)return;S.t=t;FX.update(t);
   if(S.t0<0)S.t0=t;
-  if(S.phase==='intro'){const a=t-S.t0;$('#cine-title').classList.toggle('on',a>.4&&a<2.1);if(a>=2.5&&!S.paused)S.phase='play';}
+  if(S.phase==='intro'){if(S.paused)S.t0=t-1;const a=t-S.t0;  /* a paused opening (from a link) holds on the title card */$('#cine-title').classList.toggle('on',a>.4&&a<2.1);if(a>=2.5&&!S.paused)S.phase='play';}
   if(S.phase==='play'&&!S.paused&&!S.scrubbing){S.tBase+=dt*S.factor*C.SPEEDS[S.speed];
     while(S.k<S.n&&S.starts[S.k]<=S.tBase)fireAt(S.k++,t);
     if(S.k>=S.n&&S.tBase>=S.starts[S.n])end();}
@@ -1733,7 +1772,7 @@ function end(){S.phase='end';const pts=[];for(let i=0;i<V.length;i++)if(S.mem.fi
 
 /* ── transport ── */
 function setPaused(p){if(!S)return;S.paused=p;$('#cine-big').classList.remove('on');
-  if(!p){if(S.phase==='end'){replay();return;}if(S.cam==='free'&&SET.camera==='auto'){S.cam='auto';S.dir.reset();$('#cine-auto').classList.remove('on');}if(S.phase==='intro'&&S.t-S.t0>=2.5)S.phase='play';enterFull();}
+  if(!p){if(S.phase==='end'){replay();return;}if(S.cam==='free'&&SET.camera==='auto'){S.cam='auto';S.dir.reset();$('#cine-auto').classList.remove('on');}enterFull();}
   showControls();}
 function step(d){if(!S)return;const k=Math.max(0,Math.min(S.n-1,(S.cur<0?-1:S.cur)+d));if(k===S.cur&&S.cur>=0)return;
   S.phase='play';$('#cine-end').classList.remove('on');S.mem.scrubTo(k);S.recent=[];fireAt(k,S.t);S.k=k+1;S.tBase=S.starts[k];showControls();}
@@ -1801,7 +1840,60 @@ function labelList(){if(!S||SET.labels==='off')return [];
   if(S.cur<0)return [];const s=D.spans[S.idx[S.cur]],out=[{i:s[0],hi:1}];for(const o of C.others(D,S.idx[S.cur]).slice(0,4))out.push(o);
   return S.t-S.lastFireT<2.5?out:[];}
 
-window.REL_PLAY={start,exit,active,countFor,SET,
+/* ── ways in: the scope picker, the ▶ Play button, P, search, panel links, #play= links ── */
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+const STORIES=D.stories||[],hasStories=STORIES.length>0;
+const pp=$('#play-picker');let ppTab='book';
+const NOMATCH='No conversations match your filters';
+function scopeBtn(scope,label,big){const n=countFor(scope),dis=n?'':` disabled title="${NOMATCH}"`;
+  return `<button class="${big?'':'pp-row'}" data-ps='${JSON.stringify(scope)}'${dis}>${label}<small>${n?fmt(n)+' conversation'+(n>1?'s':''):NOMATCH}</small></button>`;}
+function renderPicker(){
+  pp.querySelector('.pp-big').innerHTML=scopeBtn({t:'all'},'Whole Bible',1)+scopeBtn({t:'ot'},'Old Testament',1)+scopeBtn({t:'nt'},'New Testament',1);
+  pp.querySelector('[data-tab="story"]').style.display=hasStories?'':'none';if(!hasStories)ppTab='book';
+  pp.querySelectorAll('.pp-tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===ppTab));
+  const q=norm($('#pp-q').value);let html='';
+  if(ppTab==='book'){const rows=B.map((b,i)=>({b,i})).filter(x=>!q||norm(x.b.n).includes(q));
+    html=rows.length?`<div class="pp-grid">${rows.map(x=>scopeBtn({t:'book',b:x.i},x.b.n)).join('')}</div>`:'';}
+  else{let last=-1;const rows=STORIES.map((s,i)=>({s,i})).filter(x=>x.s.n>0&&(!q||norm(x.s.t).includes(q)||norm(B[x.s.b].n).includes(q)));
+    for(const x of rows){if(x.s.b!==last){if(last>=0)html+='</div>';html+=`<div class="pp-grp">${B[x.s.b].n}</div><div class="pp-grid">`;last=x.s.b;}html+=scopeBtn({t:'story',s:x.i},x.s.t);}
+    if(last>=0)html+='</div>';}
+  $('#pp-list').innerHTML=html||'<div class="pp-grp">Nothing matches.</div>';
+  const f=UI.st,filtered=SET.filters==='apply'&&UI.okV.some(x=>!x);
+  $('#pp-note').textContent=filtered||(f.sph&&f.sph.size)?'Counts follow your current filters. Reset filters to play everything.':'';}
+function openPicker(){if(S)return;renderPicker();pp.classList.add('open');setTimeout(()=>$('#pp-q').focus({preventScroll:true}),60);}
+function closePicker(){pp.classList.remove('open');}
+pp.addEventListener('click',e=>{if(e.target.closest('[data-ppclose]')){closePicker();return;}
+  const tab=e.target.closest('[data-tab]');if(tab){ppTab=tab.dataset.tab;renderPicker();return;}
+  const b=e.target.closest('[data-ps]');if(b&&!b.disabled){closePicker();start(JSON.parse(b.dataset.ps));}});
+$('#pp-q').addEventListener('input',renderPicker);
+$('#pp-q').addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closePicker();}
+  if(e.key==='Enter'){const b=pp.querySelector('[data-ps]:not([disabled]).pp-row');if(b)b.click();}});
+document.addEventListener('keydown',e=>{if(S)return;
+  if(pp.classList.contains('open')){if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();closePicker();}return;}
+  if((e.key==='p'||e.key==='P')&&!e.metaKey&&!e.ctrlKey&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&!document.querySelector('#verse.open,#video.open')){e.preventDefault();openPicker();}},true);
+$('#btn-play').onclick=openPicker;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-play]');if(!b)return;const [t,v]=b.dataset.play.split(':');
+  const scope=t==='voice'?{t,v:+v}:{t,v:+v.split('.')[0],w:+v.split('.')[1]};if(!start(scope))openPicker();});
+function hits(q){q=norm(q||'');if(q.length<2)return [];const out=[];
+  const add=(scope,name)=>{const c=countFor(scope);if(c)out.push({t:'play',scope,n:'▶ Play '+name,c});};
+  const score=n=>{const k=norm(n);return k.startsWith(q)?2:(' '+k).includes(' '+q)?1:0;};
+  const bs=B.map((b,i)=>[score(b.n),i]).filter(x=>x[0]).sort((a,b)=>b[0]-a[0]);
+  const ss=STORIES.map((s,i)=>[score(s.t),i]).filter(x=>x[0]&&STORIES[x[1]].n>0).sort((a,b)=>b[0]-a[0]);
+  for(const [,i] of bs){if(out.length>=2)break;add({t:'book',b:i},B[i].n);}
+  for(const [,i] of ss){if(out.length>=2)break;add({t:'story',s:i},STORIES[i].t);}
+  return out;}
+
+/* links: #play=… opens the scope's first frame paused with a big ▶ (browsers need a click for full screen) */
+function writePlayHash(){if(!S)return;try{history.replaceState(history.state,'','#'+C.playHash(D,S.scope,{s:C.SPEEDS[S.speed],g:S.gathered?1:0,cap:SET.cap}));}catch(e){}}
+(window.PLAY_HOOKS=window.PLAY_HOOKS||[]).push({start:()=>writePlayHash(),
+  exit:()=>{try{history.replaceState(history.state,'',lastPrevHash||location.pathname+location.search);}catch(e){}if(UI.writeHash)UI.writeHash();},
+  stop:s=>{lastPrevHash=s.prevHash;}});
+let lastPrevHash='';
+const fromHash=C.parsePlayHash(D,location.hash);
+if(fromHash){const o=fromHash;try{history.replaceState(history.state,'',location.pathname+location.search);}catch(e){}
+  setTimeout(()=>{if(start(o.scope,{speed:o.s,cap:o.cap,at:o.at,paused:true,gather:!!o.g}))return;openPicker();},400);}
+
+window.REL_PLAY={start,exit,active,countFor,SET,openPicker,hits,writePlayHash,
   debug:()=>S?{k:S.k,cur:S.cur,n:S.n,t:+S.tBase.toFixed(2),paused:S.paused,phase:S.phase,speed:C.SPEEDS[S.speed],factor:+S.factor.toFixed(3),cam:S.cam,
     live:FX.stats().live,bloom:FX.stats().bloom,frameMs:FX.stats().frameMs,cast:S.cast.length}:null,
   _state:()=>S,_hooks:{setPaused,step,speed,showControls,drawDensity,syncBar}};

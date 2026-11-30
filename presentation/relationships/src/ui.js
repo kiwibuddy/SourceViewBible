@@ -137,10 +137,12 @@ function search(){const q=norm($('#search').value);const box=$('#results');if(!q
       const exactVoice=hits.length&&hits[0].t==='v'&&norm(hits[0].n)===q,at=wh.length&&wh[0].exact?(exactVoice?1:0):Math.min(2,hits.length);
       hits.splice(at,0,...wh);hits=hits.slice(0,9);}
     else loadWords().then(()=>{if(norm($('#search').value)===q)search();}).catch(()=>{});}
-  box.innerHTML=hits.length?hits.map((h,k)=>h.t==='w'?`<button class="res${k===sel?' sel':''}" data-k="${k}"><span class="kind">Word</span><span class="nm read">${esc(h.f)}</span><span class="meta">${fmt(h.n)} times</span></button>`:h.t==='v'?`<button class="res${k===sel?' sel':''}" data-k="${k}"><span class="dot" style="color:${RC[V[h.i].r]}"></span><span class="nm">${esc(h.n)}</span><span class="meta">${hits.filter(x=>x.t==='v'&&x.n===h.n).length>1?esc(whereOf(h.i))+' · ':''}${V[h.i].w?fmt(V[h.i].w)+' words':'spoken to '+V[h.i].heard+'×'}</span></button>`
+  if(window.REL_PLAY&&REL_PLAY.hits){const ph=REL_PLAY.hits(q);if(ph.length)hits=hits.slice(0,9-ph.length).concat(ph);}
+  box.innerHTML=hits.length?hits.map((h,k)=>h.t==='play'?`<button class="res${k===sel?' sel':''}" data-k="${k}"><span class="kind">Play</span><span class="nm">${esc(h.n)}</span><span class="meta">${fmt(h.c)} conversations</span></button>`:h.t==='w'?`<button class="res${k===sel?' sel':''}" data-k="${k}"><span class="kind">Word</span><span class="nm read">${esc(h.f)}</span><span class="meta">${fmt(h.n)} times</span></button>`:h.t==='v'?`<button class="res${k===sel?' sel':''}" data-k="${k}"><span class="dot" style="color:${RC[V[h.i].r]}"></span><span class="nm">${esc(h.n)}</span><span class="meta">${hits.filter(x=>x.t==='v'&&x.n===h.n).length>1?esc(whereOf(h.i))+' · ':''}${V[h.i].w?fmt(V[h.i].w)+' words':'spoken to '+V[h.i].heard+'×'}</span></button>`
     :`<button class="res${k===sel?' sel':''}" data-k="${k}"><span class="kind">${h.t==='voc'?'Vocation':'Book'}</span><span class="nm">${esc(h.n)}</span><span class="meta">filter</span></button>`).join(''):'<div class="res"><span class="meta">No voice matches. Try a shorter name.</span></div>';
   box.classList.add('open');}
 function choose(h){if(!h)return;$('#results').classList.remove('open');$('#search').value='';$('#search').blur();
+  if(h.t==='play'){if(!REL_PLAY.start(h.scope))REL_PLAY.openPicker();return;}
   if(h.t==='w'){enterWord([h.f],true,h.f);}else if(h.t==='v'){openVoice(h.i);}else if(h.t==='voc'){st.voc=new Set([h.i]);renderFilters();apply();$('#rail').classList.remove('closed');}
   else{st.books=new Set([h.i]);st.test='all';renderFilters();apply();$('#rail').classList.remove('closed');}}
 $('#search').addEventListener('input',search);
@@ -443,6 +445,7 @@ function openVoice(i,fly=true){const v=V[i],c=RC[v.r];openState={t:'v',i};focus(
   const html=`<div class="p-kicker" style="--c:${c}"><i></i>${R1[v.r]}${v.rank?` · #${v.rank} by words`:''}</div>
     <h2 class="p-name${v.n.length>22?' sm':''}">${esc(v.n)}</h2><div class="tags">${tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>${booksHTML}
     ${statHTML([[v.w,'words spoken'],[v.sp,'speeches'],[v.heard,'times spoken to'],[adj[i].length,'conversation partners']])}
+    ${window.REL_PLAY?`<div class="playrow"><button class="btn play-link" data-play="voice:${i}">▶ Play their conversations</button></div>`:''}
     ${WD?wordSectionVoice(i):''}
     ${v.ins.length?`<div class="ins${WD?' sec':''}" style="--c:${c}">${v.ins.map(t=>`<div class="in">${esc(t)}</div>`).join('')}</div>`:''}
     ${top.length?`<div class="sec"><h5>Who they spoke with <em>speeches out → ← in</em></h5><div class="two"><div>${egoSVG(i,top)}</div><div class="plist">${plist}</div></div></div>`:''}
@@ -467,6 +470,7 @@ function openPair(e,showAll=false){const p=P[e],A=V[p.a],Bv=V[p.b],ca=RC[A.r],cb
     <div class="duo"><div class="who" style="--c:${ca}"><small>${R1[A.r]}</small><button data-voice="${p.a}"><b>${esc(A.n)}</b></button></div><div class="arr">⇄</div>
       <div class="who" style="--c:${cb}"><small>${R1[Bv.r]}</small><button data-voice="${p.b}"><b>${esc(Bv.n)}</b></button></div></div>
     ${statHTML([[p.ab,`${A.n.split(' ')[0]} → ${Bv.n.split(' ')[0]}`],[p.ba,`${Bv.n.split(' ')[0]} → ${A.n.split(' ')[0]}`],[p.wab+p.wba,'words between them'],[p.books.length,'books']])}
+    ${window.REL_PLAY?`<div class="playrow"><button class="btn play-link" data-play="pair:${p.a}.${p.b}">▶ Play their conversations</button></div>`:''}
     <div class="sec"><h5>Who does the talking</h5><div class="balance"><span style="flex:${p.wab||0.001};background:${ca}"></span><span style="flex:${p.wba||0.001};background:${cb}"></span></div>
       <div class="blab"><span>${esc(A.n)} ${Math.round(100*p.wab/tot)}%</span><span>${esc(Bv.n)} ${Math.round(100*p.wba/tot)}%</span></div></div>
     ${WD?wordSectionPair(e):''}

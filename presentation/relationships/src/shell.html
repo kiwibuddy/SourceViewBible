@@ -10,6 +10,7 @@
     <div id="results" class="glass" role="listbox"></div>
   </div>
   <div class="tb">
+    <button class="tbtn" id="btn-play" title="Play the conversations (P)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg><span class="lbl">Play</span></button>
     <button class="tbtn" id="btn-list" title="List view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span class="lbl">List</span></button>
     <button class="tbtn" id="btn-about" title="How this was made"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg><span class="lbl">About</span></button>
     <button class="tbtn" id="btn-full" title="Full screen (F)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
@@ -57,6 +58,13 @@
     <footer class="vidfoot"><span>Full screen keeps the ✕ on screen · Esc or Back also closes</span><a id="vidyt" target="_blank" rel="noopener">Open on YouTube ↗</a></footer>
   </section>
 </div>
+<section id="play-picker" class="glass" role="dialog" aria-modal="true" aria-labelledby="pp-ttl">
+  <header><div><span id="pp-ttl">Play the conversations</span><small>Every speech as lightning, in Bible order</small></div><button class="tbtn" data-ppclose>Close ✕</button></header>
+  <div class="pp-big"></div>
+  <div class="pp-bar"><div class="pp-tabs"><button data-tab="book" class="on">Books</button><button data-tab="story">Stories</button></div><input id="pp-q" type="search" autocomplete="off" placeholder="Search books and stories" aria-label="Search books and stories"></div>
+  <div class="pp-list" id="pp-list"></div>
+  <footer id="pp-note"></footer>
+</section>
 <div id="cinema" aria-hidden="true">
   <div id="cine-title"><h2></h2><p></p></div>
   <div id="cine-cap" aria-live="polite"><div class="who"></div><div class="ref"></div><div class="ex"></div><div class="cred">NLT © Tyndale House Foundation</div></div>

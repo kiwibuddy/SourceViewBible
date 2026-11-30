@@ -81,7 +81,7 @@ function fireAt(k,t){const si=S.idx[k],h=S.mem.fire(k),c=colourOf(si),rate=S.fac
   if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(x=>x.fire&&x.fire(S,k,t));}
 function frame(dt,t){if(!S)return;S.t=t;FX.update(t);
   if(S.t0<0)S.t0=t;
-  if(S.phase==='intro'){const a=t-S.t0;$('#cine-title').classList.toggle('on',a>.4&&a<2.1);if(a>=2.5&&!S.paused)S.phase='play';}
+  if(S.phase==='intro'){if(S.paused)S.t0=t-1;const a=t-S.t0;  /* a paused opening (from a link) holds on the title card */$('#cine-title').classList.toggle('on',a>.4&&a<2.1);if(a>=2.5&&!S.paused)S.phase='play';}
   if(S.phase==='play'&&!S.paused&&!S.scrubbing){S.tBase+=dt*S.factor*C.SPEEDS[S.speed];
     while(S.k<S.n&&S.starts[S.k]<=S.tBase)fireAt(S.k++,t);
     if(S.k>=S.n&&S.tBase>=S.starts[S.n])end();}
@@ -101,7 +101,7 @@ function end(){S.phase='end';const pts=[];for(let i=0;i<V.length;i++)if(S.mem.fi
 
 /* ── transport ── */
 function setPaused(p){if(!S)return;S.paused=p;$('#cine-big').classList.remove('on');
-  if(!p){if(S.phase==='end'){replay();return;}if(S.cam==='free'&&SET.camera==='auto'){S.cam='auto';S.dir.reset();$('#cine-auto').classList.remove('on');}if(S.phase==='intro'&&S.t-S.t0>=2.5)S.phase='play';enterFull();}
+  if(!p){if(S.phase==='end'){replay();return;}if(S.cam==='free'&&SET.camera==='auto'){S.cam='auto';S.dir.reset();$('#cine-auto').classList.remove('on');}enterFull();}
   showControls();}
 function step(d){if(!S)return;const k=Math.max(0,Math.min(S.n-1,(S.cur<0?-1:S.cur)+d));if(k===S.cur&&S.cur>=0)return;
   S.phase='play';$('#cine-end').classList.remove('on');S.mem.scrubTo(k);S.recent=[];fireAt(k,S.t);S.k=k+1;S.tBase=S.starts[k];showControls();}
@@ -169,7 +169,60 @@ function labelList(){if(!S||SET.labels==='off')return [];
   if(S.cur<0)return [];const s=D.spans[S.idx[S.cur]],out=[{i:s[0],hi:1}];for(const o of C.others(D,S.idx[S.cur]).slice(0,4))out.push(o);
   return S.t-S.lastFireT<2.5?out:[];}
 
-window.REL_PLAY={start,exit,active,countFor,SET,
+/* ── ways in: the scope picker, the ▶ Play button, P, search, panel links, #play= links ── */
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+const STORIES=D.stories||[],hasStories=STORIES.length>0;
+const pp=$('#play-picker');let ppTab='book';
+const NOMATCH='No conversations match your filters';
+function scopeBtn(scope,label,big){const n=countFor(scope),dis=n?'':` disabled title="${NOMATCH}"`;
+  return `<button class="${big?'':'pp-row'}" data-ps='${JSON.stringify(scope)}'${dis}>${label}<small>${n?fmt(n)+' conversation'+(n>1?'s':''):NOMATCH}</small></button>`;}
+function renderPicker(){
+  pp.querySelector('.pp-big').innerHTML=scopeBtn({t:'all'},'Whole Bible',1)+scopeBtn({t:'ot'},'Old Testament',1)+scopeBtn({t:'nt'},'New Testament',1);
+  pp.querySelector('[data-tab="story"]').style.display=hasStories?'':'none';if(!hasStories)ppTab='book';
+  pp.querySelectorAll('.pp-tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===ppTab));
+  const q=norm($('#pp-q').value);let html='';
+  if(ppTab==='book'){const rows=B.map((b,i)=>({b,i})).filter(x=>!q||norm(x.b.n).includes(q));
+    html=rows.length?`<div class="pp-grid">${rows.map(x=>scopeBtn({t:'book',b:x.i},x.b.n)).join('')}</div>`:'';}
+  else{let last=-1;const rows=STORIES.map((s,i)=>({s,i})).filter(x=>x.s.n>0&&(!q||norm(x.s.t).includes(q)||norm(B[x.s.b].n).includes(q)));
+    for(const x of rows){if(x.s.b!==last){if(last>=0)html+='</div>';html+=`<div class="pp-grp">${B[x.s.b].n}</div><div class="pp-grid">`;last=x.s.b;}html+=scopeBtn({t:'story',s:x.i},x.s.t);}
+    if(last>=0)html+='</div>';}
+  $('#pp-list').innerHTML=html||'<div class="pp-grp">Nothing matches.</div>';
+  const f=UI.st,filtered=SET.filters==='apply'&&UI.okV.some(x=>!x);
+  $('#pp-note').textContent=filtered||(f.sph&&f.sph.size)?'Counts follow your current filters. Reset filters to play everything.':'';}
+function openPicker(){if(S)return;renderPicker();pp.classList.add('open');setTimeout(()=>$('#pp-q').focus({preventScroll:true}),60);}
+function closePicker(){pp.classList.remove('open');}
+pp.addEventListener('click',e=>{if(e.target.closest('[data-ppclose]')){closePicker();return;}
+  const tab=e.target.closest('[data-tab]');if(tab){ppTab=tab.dataset.tab;renderPicker();return;}
+  const b=e.target.closest('[data-ps]');if(b&&!b.disabled){closePicker();start(JSON.parse(b.dataset.ps));}});
+$('#pp-q').addEventListener('input',renderPicker);
+$('#pp-q').addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closePicker();}
+  if(e.key==='Enter'){const b=pp.querySelector('[data-ps]:not([disabled]).pp-row');if(b)b.click();}});
+document.addEventListener('keydown',e=>{if(S)return;
+  if(pp.classList.contains('open')){if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();closePicker();}return;}
+  if((e.key==='p'||e.key==='P')&&!e.metaKey&&!e.ctrlKey&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&!document.querySelector('#verse.open,#video.open')){e.preventDefault();openPicker();}},true);
+$('#btn-play').onclick=openPicker;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-play]');if(!b)return;const [t,v]=b.dataset.play.split(':');
+  const scope=t==='voice'?{t,v:+v}:{t,v:+v.split('.')[0],w:+v.split('.')[1]};if(!start(scope))openPicker();});
+function hits(q){q=norm(q||'');if(q.length<2)return [];const out=[];
+  const add=(scope,name)=>{const c=countFor(scope);if(c)out.push({t:'play',scope,n:'▶ Play '+name,c});};
+  const score=n=>{const k=norm(n);return k.startsWith(q)?2:(' '+k).includes(' '+q)?1:0;};
+  const bs=B.map((b,i)=>[score(b.n),i]).filter(x=>x[0]).sort((a,b)=>b[0]-a[0]);
+  const ss=STORIES.map((s,i)=>[score(s.t),i]).filter(x=>x[0]&&STORIES[x[1]].n>0).sort((a,b)=>b[0]-a[0]);
+  for(const [,i] of bs){if(out.length>=2)break;add({t:'book',b:i},B[i].n);}
+  for(const [,i] of ss){if(out.length>=2)break;add({t:'story',s:i},STORIES[i].t);}
+  return out;}
+
+/* links: #play=… opens the scope's first frame paused with a big ▶ (browsers need a click for full screen) */
+function writePlayHash(){if(!S)return;try{history.replaceState(history.state,'','#'+C.playHash(D,S.scope,{s:C.SPEEDS[S.speed],g:S.gathered?1:0,cap:SET.cap}));}catch(e){}}
+(window.PLAY_HOOKS=window.PLAY_HOOKS||[]).push({start:()=>writePlayHash(),
+  exit:()=>{try{history.replaceState(history.state,'',lastPrevHash||location.pathname+location.search);}catch(e){}if(UI.writeHash)UI.writeHash();},
+  stop:s=>{lastPrevHash=s.prevHash;}});
+let lastPrevHash='';
+const fromHash=C.parsePlayHash(D,location.hash);
+if(fromHash){const o=fromHash;try{history.replaceState(history.state,'',location.pathname+location.search);}catch(e){}
+  setTimeout(()=>{if(start(o.scope,{speed:o.s,cap:o.cap,at:o.at,paused:true,gather:!!o.g}))return;openPicker();},400);}
+
+window.REL_PLAY={start,exit,active,countFor,SET,openPicker,hits,writePlayHash,
   debug:()=>S?{k:S.k,cur:S.cur,n:S.n,t:+S.tBase.toFixed(2),paused:S.paused,phase:S.phase,speed:C.SPEEDS[S.speed],factor:+S.factor.toFixed(3),cam:S.cam,
     live:FX.stats().live,bloom:FX.stats().bloom,frameMs:FX.stats().frameMs,cast:S.cast.length}:null,
   _state:()=>S,_hooks:{setPaused,step,speed,showControls,drawDensity,syncBar}};
