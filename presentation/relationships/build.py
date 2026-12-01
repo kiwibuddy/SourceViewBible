@@ -26,6 +26,7 @@ def main():
         read("src/shell.html"),
         script("window.REL_DATA=" + read("data/rel.json") + ";window.REL_LOGO=" + repr(logo).replace("'", '"') + ";"),
         script(read("vendor/three.min.js")),
+        script(read("src/spheres.js")),
         script(read("src/scene.js")),
         script(read("src/ui.js")),
         script(read("src/play-core.js")),

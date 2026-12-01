@@ -95,9 +95,10 @@ function colourOf(si){const s=D.spans[si];
 function fireAt(k,t){const si=S.idx[k],h=S.mem.fire(k),c=colourOf(si),rate=S.factor*C.SPEEDS[S.speed]/S.meanDur,life=rate>60?.3:.9;
   const s=D.spans[si],kind=h.ripple?(s[1].includes(s[0])?'self':'void'):'to';
   if(h.from>=0)FX.emit(SET.style,h.from,h.to,c,t,life,kind);
+  for(const f of h.co||[])if(h.to.length)FX.emit(SET.style,f,h.to,c,t,life,'to');   /* "Moses and Aaron said": both speak */
   S.cur=k;S.recent.push({k,t});S.lastFireT=t;
   /* names hold steady: note when each voice in this speech last took part */
-  for(const i of [D.spans[si][0],...C.others(D,si)]){if(i<0)continue;const e=S.seen.get(i);if(e){e.last=t;e.count=(e.count||1)+1;}else S.seen.set(i,{first:t,last:t,count:1});}
+  for(const i of [...C.speakers(D,si),...C.others(D,si)]){if(i<0)continue;const e=S.seen.get(i);if(e){e.last=t;e.count=(e.count||1)+1;}else S.seen.set(i,{first:t,last:t,count:1});}
   if(window.PLAY_HOOKS)window.PLAY_HOOKS.forEach(x=>x.fire&&x.fire(S,k,t));}
 function frame(dt,t){if(!S)return;S.t=t;FX.update(t);
   if(S.t0<0)S.t0=t;
@@ -405,6 +406,8 @@ function musicPlay(s){const pl=s&&s.playlist;if(!pl||!pl.length){musicStop();ret
   if(!audio){audio=new Audio();audio.preload='auto';
     audio.addEventListener('ended',()=>{if(S&&S.playlist&&S.playlist.length){S.trackI++;audio.currentTime=0;musicPlay(S);}});}
   if(audio.src!==trackSrc(tr)){audio.src=trackSrc(tr);}
+  else if(s.musicFresh){try{audio.currentTime=0;}catch(e){}}
+  s.musicFresh=false;
   if(audio.paused){try{audio.volume=0;}catch(e){}}
   const pr=audio.play();if(pr&&pr.then)pr.then(()=>{fadeTo(.7,1500);nowPlaying();}).catch(()=>{});}
 function musicPause(now){if(!audio||audio.paused)return;if(now){clearInterval(fadeT);audio.pause();}else fadeTo(0,700,()=>audio.pause());}
@@ -412,6 +415,12 @@ function musicStop(){if(audio&&!audio.paused)fadeTo(0,900,()=>audio.pause());}
 function musicChoose(s,keep){if(!MU)return;const pl=MU.playlist(MU.TRACKS,SET.music,MU.genreOf(D,s.scope,s.idx),keep?0:runN++);
   /* a restart or a settings change keeps the current track playing if it still fits */
   const cur=audio&&!audio.paused?pl.findIndex(x=>trackSrc(x)===audio.src):-1;
+  /* every new run (picker, link, Play again) starts its song from the beginning; only a restart within a run
+     (a Filters change) or a settings change keeps the song where it is */
+  if(!keep){s.playlist=pl;s.trackI=0;s.musicFresh=true;if(!pl.length){musicStop();return;}
+    if(audio&&!audio.paused)fadeTo(0,500,()=>{audio.pause();audio.currentTime=0;if(S===s&&!s.paused)musicPlay(s);});
+    else if(!s.paused)musicPlay(s);
+    return;}
   s.playlist=pl;s.trackI=cur>=0?cur:0;if(!pl.length){musicStop();return;}
   if(!s.paused&&cur<0){if(audio&&!audio.paused)fadeTo(0,600,()=>{audio.pause();audio.currentTime=0;musicPlay(s);});else{if(audio)audio.currentTime=0;musicPlay(s);}}}
 /* About panel: the soundtrack's credits */

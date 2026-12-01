@@ -33,7 +33,7 @@ const nodeTarget=new Float32Array(N).fill(1),hiTarget=new Float32Array(N);
 V.forEach((v,i)=>{pos.set(v.p,i*3);const c=new THREE.Color(ROLE_COL[v.r]||ROLE_COL.support);col.set([c.r,c.g,c.b],i*3);
   size[i]=v.w?7+52*Math.sqrt(v.w/maxW):5+Math.min(7,Math.sqrt(v.heard||1)*1.4);kind[i]=v.w?0:1;delay[i]=rank[i]*1.5+rnd(i)*.25;});
 const size0=size.slice(),sizeT=size.slice(),pos0=pos.slice(),colRole=col.slice(),colSph=new Float32Array(N*3),heatN=new Float32Array(N);
-const sphArg=a=>{let j=-1,m=0;a.forEach((x,k)=>{if(x>m){m=x;j=k;}});return j;};
+const sphArg=a=>window.SPHERES_LOGIC.main(D,a);   /* most-tagged sphere; ties settled fairly (spheres.js) */
 V.forEach((v,i)=>{const j=sphArg(v.sph),c=new THREE.Color(j<0?'#7E8C98':SPH_COL[j]);colSph.set([c.r,c.g,c.b],i*3);});
 const ng=new THREE.BufferGeometry();
 ng.setAttribute('position',new THREE.BufferAttribute(pos,3));ng.setAttribute('aColor',new THREE.BufferAttribute(col,3));
@@ -64,7 +64,7 @@ const edgeTarget=new Float32Array(E),edgeCur=new Float32Array(E),edgeBase=new Fl
 const maxPW=Math.max(...P.map(p=>p.wab+p.wba));
 P.forEach((p,e)=>{ep.set(V[p.a].p,e*6);ep.set(V[p.b].p,e*6+3);
   const ca=new THREE.Color(ROLE_COL[V[p.a].r]),cb=new THREE.Color(ROLE_COL[V[p.b].r]);ecRole.set([ca.r,ca.g,ca.b,cb.r,cb.g,cb.b],e*6);
-  let j=-1,m=0;p.sph.forEach((x,k)=>{if(x>m){m=x;j=k;}});const cs=new THREE.Color(j<0?'#7E8C98':SPH_COL[j]);ecSph.set([cs.r,cs.g,cs.b,cs.r,cs.g,cs.b],e*6);
+  const j=sphArg(p.sph),cs=new THREE.Color(j<0?'#7E8C98':SPH_COL[j]);ecSph.set([cs.r,cs.g,cs.b,cs.r,cs.g,cs.b],e*6);
   edgeBase[e]=.16+.84*Math.log1p(p.wab+p.wba)/Math.log1p(maxPW);edgeTarget[e]=edgeBase[e];});
 ec.set(ecRole);
 const eg=new THREE.BufferGeometry();eg.setAttribute('position',new THREE.BufferAttribute(ep,3));
@@ -183,7 +183,7 @@ R.setFocus=i=>{R.focus=i;refreshHi();lodCheck();};
 const ecPick=new Float32Array(E*6);
 R.setEdgeColorMode=(m,picked)=>{if(m!=='sphere'){ec.set(ecRole);aEC.needsUpdate=true;return;}
   if(!picked||!picked.size){ec.set(ecSph);aEC.needsUpdate=true;return;}
-  P.forEach((p,e)=>{let j=-1,m=0;for(const k of picked)if(p.sph[k]>m){m=p.sph[k];j=k;}
+  P.forEach((p,e)=>{const only=p.sph.map((x,k)=>picked.has(k)?x:0),j=sphArg(only);
     if(j<0){ecPick.set(ecSph.subarray(e*6,e*6+6),e*6);return;}const c=new THREE.Color(SPH_COL[j]);ecPick.set([c.r,c.g,c.b,c.r,c.g,c.b],e*6);});
   ec.set(ecPick);aEC.needsUpdate=true;};
 R.setPulseEdges=list=>{pulseEdges=list.slice(0,160);};

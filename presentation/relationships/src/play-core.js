@@ -10,7 +10,10 @@ const AFTERGLOW={short:1.0,medium:2.5,permanent:Infinity};
 
 const nt0=D=>{const i=D.books.findIndex(b=>b.t===1||b.t==='1');return i<0?D.books.length:i;};
 const argmax=a=>{let j=-1,m=0;for(let k=0;k<a.length;k++)if(a[k]>m){m=a[k];j=k;}return j;};
-const others=(D,si)=>{const s=D.spans[si];return s[1].filter(t=>t!==s[0]);};
+const SL=typeof module==='object'&&module.exports?require('./spheres.js'):root.SPHERES_LOGIC;
+/* everyone speaking: the first speaker, then any co-speakers ("Moses and Aaron said": the 9th field) */
+const speakers=(D,si)=>{const s=D.spans[si];return s.length>8&&s[8]&&s[8].length?[s[0],...s[8]]:s[0]>=0?[s[0]]:[];};
+const others=(D,si)=>{const s=D.spans[si],sp=speakers(D,si);return s[1].filter(t=>!sp.includes(t));};
 
 /* ── scopes ── */
 function inScope(D,scope,si,NT0){const s=D.spans[si];
@@ -20,13 +23,13 @@ function inScope(D,scope,si,NT0){const s=D.spans[si];
     case 'nt':return s[2]>=NT0;
     case 'book':return s[2]===scope.b;
     case 'story':return !!D.spanStory&&D.spanStory[si]===scope.s;
-    case 'voice':return s[0]===scope.v||s[1].includes(scope.v);
-    case 'pair':return (s[0]===scope.v&&s[1].includes(scope.w))||(s[0]===scope.w&&s[1].includes(scope.v));
+    case 'voice':return speakers(D,si).includes(scope.v)||s[1].includes(scope.v);
+    case 'pair':{const sp=speakers(D,si);return (sp.includes(scope.v)&&s[1].includes(scope.w))||(sp.includes(scope.w)&&s[1].includes(scope.v));}
     case 'set':return (scope.b||[]).includes(s[2])||(!!D.spanStory&&(scope.s||[]).includes(D.spanStory[si]));
     case 'plan':{const p=D.plans&&D.plans[scope.p];return !!p&&!!D.spanStory&&p.s.includes(D.spanStory[si]);}
     default:return false;}}
 function passes(D,si,filter){if(!filter)return true;const s=D.spans[si];
-  let ok=!!filter.okV[s[0]];if(!ok)for(const t of s[1])if(filter.okV[t]){ok=true;break;}
+  let ok=false;for(const t of speakers(D,si))if(filter.okV[t]){ok=true;break;}if(!ok)for(const t of s[1])if(filter.okV[t]){ok=true;break;}
   if(ok&&filter.books)ok=filter.books.has(s[2]);   /* book and testament filters: where the speech is, as threads do */
   if(ok&&filter.sph&&filter.sph.size)ok=leansTo(D,si,filter.sph);
   return ok;}
@@ -49,7 +52,7 @@ function scopeSpans(D,scope,filter){const NT0=nt0(D),out=[],ok=playable(D);
   return Int32Array.from(out);}
 const inPlanOrder=(D,scope)=>scope.t==='plan'&&!!(D.plans&&D.plans[scope.p]&&D.plans[scope.p].c);
 const orderLabel=(D,scope)=>inPlanOrder(D,scope)?'in reading-plan order':'in Bible order';
-function castOf(D,idx){const s=new Set();for(const si of idx){const sp=D.spans[si];if(sp[0]>=0)s.add(sp[0]);for(const t of sp[1])s.add(t);}
+function castOf(D,idx){const s=new Set();for(const si of idx){const sp=D.spans[si];for(const t of speakers(D,si))s.add(t);for(const t of sp[1])s.add(t);}
   return Int32Array.from([...s].sort((a,b)=>a-b));}
 function scopeTitle(D,scope){switch(scope.t){
   case 'all':return 'Whole Bible';case 'ot':return 'Old Testament';case 'nt':return 'New Testament';
@@ -70,21 +73,25 @@ function baseStarts(D,idx){const out=new Float64Array(idx.length+1);
   for(let k=0;k<idx.length;k++)out[k+1]=out[k]+baseDuration(D.spans[idx[k]][4]);return out;}
 const defaultFactor=(total,kind)=>Math.max(1,total/TARGET[kind]);
 
-/* ── spheres: the speech's own counts, else its pair's, else its speaker's ── */
+/* ── spheres: the speech's own counts (see spheres.js for how ties are settled) ── */
 let pairCache=null,pairCacheD=null;
 function pairOf(D){if(pairCacheD!==D){pairCacheD=D;pairCache=new Map();D.pairs.forEach((p,e)=>{pairCache.set(p.a+'-'+p.b,e);pairCache.set(p.b+'-'+p.a,e);});}return pairCache;}
 /* the sphere filter's test for one speech: any of its words tagged with a chosen sphere (a speech can count for
-   several spheres, matching the explorer); a speech with no counts falls back to speechSphere */
+   several spheres, matching the explorer). A speech the research left untagged matches no sphere. */
 function leansTo(D,si,set){const s=D.spans[si],a=s.length>7&&s[7]?s[7]:null;
-  if(!a||!a.some(x=>x>0))return set.has(speechSphere(D,si));for(const j of set)if(a[j]>0)return true;return false;}
+  if(!a)return set.has(speechSphere(D,si));for(const j of set)if(a[j]>0)return true;return false;}
+/* the speech's main sphere: its most-tagged one; a tie goes to the one its conversation, then its speaker, uses more,
+   then to the sphere rarer across the Bible. -1 (shown grey) when the research tagged none of its words. */
 function speechSphere(D,si){const s=D.spans[si];
-  if(s.length>7&&s[7])return argmax(s[7]);
-  const o=others(D,si);if(o.length){const e=pairOf(D).get(s[0]+'-'+o[0]);if(e!==undefined){const j=argmax(D.pairs[e].sph);if(j>=0)return j;}}
-  return s[0]>=0?argmax(D.voices[s[0]].sph):-1;}
+  if(s.length>7&&s[7]){const o=others(D,si),e=o.length&&s[0]>=0?pairOf(D).get(s[0]+'-'+o[0]):undefined;
+    return SL.main(D,s[7],[e!==undefined?D.pairs[e].sph:null,s[0]>=0?D.voices[s[0]].sph:null]);}
+  /* older data with no counts on the speech: its conversation's, else its speaker's */
+  const o=others(D,si);if(o.length){const e=pairOf(D).get(s[0]+'-'+o[0]);if(e!==undefined){const j=SL.main(D,D.pairs[e].sph);if(j>=0)return j;}}
+  return s[0]>=0?SL.main(D,D.voices[s[0]].sph):-1;}
 
 /* ── captions ── */
 function caption(D,si,level){const out={who:'',ref:'',ex:''};if(!level)return out;const s=D.spans[si],V=D.voices,o=others(D,si);
-  const spk=s[0]>=0?V[s[0]].n:'Someone';
+  const sp=speakers(D,si),spk=sp.length?sp.map(i=>V[i].n).join(' & '):'Someone';
   /* a speech whose only listener is its speaker is self-address, not "no one named" */
   const self=s[0]>=0&&s[1].includes(s[0]),selfTo=self?({M:'to himself',F:'to herself'}[V[s[0]].g]||'to self'):'';
   out.who=o.length?`${spk} → ${o.slice(0,2).map(t=>V[t].n).join(', ')}${o.length>2?' +'+(o.length-2):''}`:`${spk} · ${selfTo||'to no one named'}`;
@@ -96,7 +103,7 @@ function caption(D,si,level){const out={who:'',ref:'',ex:''};if(!level)return ou
 function density(D,idx,bins){const count=new Uint16Array(bins),acc=Array.from({length:bins},()=>new Float64Array(7)),n=idx.length;
   for(let k=0;k<n;k++){const b=Math.min(bins-1,Math.floor(k*bins/n)),s=D.spans[idx[k]];count[b]++;
     if(s.length>7&&s[7])for(let j=0;j<7;j++)acc[b][j]+=s[7][j];else{const j=speechSphere(D,idx[k]);if(j>=0)acc[b][j]+=1;}}
-  return {count,sph:Int8Array.from(acc.map(argmax))};}
+  return {count,sph:Int8Array.from(acc.map(a=>SL.main(D,a)))};}
 function ticks(D,idx){const out=[];if(!idx.length)return out;const b0=D.spans[idx[0]][2];let multi=false;
   for(const si of idx)if(D.spans[si][2]!==b0){multi=true;break;}
   let last=null;for(let k=0;k<idx.length;k++){const s=D.spans[idx[k]],key=multi?s[2]:parseInt(s[3],10);
@@ -140,18 +147,19 @@ const SET_VALUES={style:['messages','neural','lightning'],colour:['voices','sphe
    memory floor that grows with how often a star or thread has fired. maxCount is taken over the whole
    scope, so floors never shift mid-run. ── */
 function createMemory(D,idx){const N=D.voices.length,E=D.pairs.length,PO=pairOf(D);
-  const hits=si=>{const s=D.spans[si],to=others(D,si),edges=[];
-    for(const t of to){const e=PO.get(s[0]+'-'+t);if(e!==undefined&&!edges.includes(e))edges.push(e);}return {from:s[0],to,edges};};
+  /* co-speakers fire with the first speaker: every speaker's thread to every listener lights */
+  const hits=si=>{const s=D.spans[si],to=others(D,si),sp=speakers(D,si),edges=[];
+    for(const f of sp)for(const t of to){const e=PO.get(f+'-'+t);if(e!==undefined&&!edges.includes(e))edges.push(e);}return {from:s[0],co:sp.slice(1),to,edges};};
   const nc=new Uint32Array(N),ec=new Uint32Array(E);let maxNode=0,maxEdge=0;
-  for(const si of idx){const h=hits(si);if(h.from>=0)nc[h.from]++;for(const t of h.to)nc[t]++;for(const e of h.edges)ec[e]++;}
+  for(const si of idx){const h=hits(si);if(h.from>=0)nc[h.from]++;for(const t of h.co)nc[t]++;for(const t of h.to)nc[t]++;for(const e of h.edges)ec[e]++;}
   for(const x of nc)if(x>maxNode)maxNode=x;for(const x of ec)if(x>maxEdge)maxEdge=x;
   const nCount=new Uint32Array(N),eCount=new Uint32Array(E),nh=new Float32Array(N),eh=new Float32Array(E);
   const M={maxNode,maxEdge,nodeHeat:new Float32Array(N),edgeHeat:new Float32Array(E),fired:new Uint8Array(N)};
   const floor=(c,max)=>c>0?0.12+0.28*Math.log1p(c)/Math.log1p(Math.max(1,max)):0;
-  function count(k){const h=hits(idx[k]);if(h.from>=0){nCount[h.from]++;M.fired[h.from]=1;}
+  function count(k){const h=hits(idx[k]);if(h.from>=0){nCount[h.from]++;M.fired[h.from]=1;}for(const t of h.co){nCount[t]++;M.fired[t]=1;}
     for(const t of h.to){nCount[t]++;M.fired[t]=1;}for(const e of h.edges)eCount[e]++;return h;}
-  M.fire=k=>{const h=count(k);if(h.from>=0)nh[h.from]=1;for(const t of h.to)nh[t]=1;for(const e of h.edges)eh[e]=1;
-    M.nodeHeat.set(nh);M.edgeHeat.set(eh);return {from:h.from,to:h.to,edges:h.edges,ripple:h.to.length===0};};
+  M.fire=k=>{const h=count(k);if(h.from>=0)nh[h.from]=1;for(const t of h.co)nh[t]=1;for(const t of h.to)nh[t]=1;for(const e of h.edges)eh[e]=1;
+    M.nodeHeat.set(nh);M.edgeHeat.set(eh);return {from:h.from,co:h.co,to:h.to,edges:h.edges,ripple:h.to.length===0};};
   M.step=(dt,tau,paused,tNow)=>{const decay=!paused&&Number.isFinite(tau),a=decay?Math.exp(-dt/tau):1,
       breath=paused?1+0.1*Math.sin(2*Math.PI*0.25*tNow):1;
     for(let i=0;i<N;i++){if(!nCount[i]){M.nodeHeat[i]=nh[i];continue;}const f=floor(nCount[i],maxNode);if(decay)nh[i]=f+(nh[i]-f)*a;M.nodeHeat[i]=nh[i]*breath;}
@@ -176,6 +184,6 @@ function labelsFrom(seen,now,hold,max){const out=[];
   return keep.sort((a,b)=>a.first-b.first||a.i-b.i).map(x=>({i:x.i,op:x.op}));}
 
 const API={normSet,inPlanOrder,orderLabel,playable,SPEEDS,TARGET,AFTERGLOW,NAME_HOLD,labelsFrom,createMemory,seekSpan,scopeSpans,castOf,scopeTitle,scopeKind,baseDuration,baseStarts,defaultFactor,
-  speechSphere,leansTo,others,caption,density,ticks,parsePlayHash,playHash};
+  speechSphere,leansTo,others,speakers,caption,density,ticks,parsePlayHash,playHash};
 if(typeof module==='object'&&module.exports)module.exports=API;else root.PLAY_CORE=API;
 })(typeof window!=='undefined'?window:globalThis);

@@ -3,7 +3,8 @@
 
 Sources (all local): the unified SourceView database, its metadata exports
 (actants, spans, lookups) and the 416 sphere passages linked to speech spans.
-Each spans row: [speaker, [listeners], book, "c:v", words, role, excerpt, sphere word counts (7, in SPHERES order)].
+Each spans row: [speaker, [listeners], book, "c:v", words, role, excerpt, sphere word counts (7, in SPHERES order),
+[co-speakers]]; the last only when a speech has more than one speaker ("Moses and Aaron said").
 Run tools/layout.mjs afterwards to add 3D positions (this script writes rel.json without them).
 
     python3 tools/build_data.py [--db PATH] [--meta DIR]
@@ -132,7 +133,7 @@ def main():
             if x["sphere"] in SPHERES:
                 sph[SPHERES.index(x["sphere"])] = x["word_count"]
         S.append([spk[0] if spk else -1, aud, b, s["reference"], s["word_count"], role_code.get(s["role"], 3),
-                  excerpt.get(s["id"], ""), s["id"], sph])
+                  excerpt.get(s["id"], ""), s["id"], sph, spk[1:]])
         for v in spk:
             o = V[v]
             o["w"] += s["word_count"]; o["sp"] += 1; o["books"][b] += s["word_count"]; o["roles"][s["role"]] += 1
@@ -202,6 +203,8 @@ def main():
         for me, other in ((x, y), (y, x)):
             if me not in top_partner:
                 top_partner[me] = (other, n)
+    sph_tot = [sum(s[8][j] for s in S) for j in range(7)]
+    main_sph = lambda a: max(range(7), key=lambda k: (a[k], -sph_tot[k]))   # ties: the rarer sphere, never list order
     out_voices = []
     for i, o in enumerate(V):
         ins = []
@@ -213,7 +216,7 @@ def main():
             other, n = top_partner[i]
             ins.append(f"Speaks most with {V[other]['n']} ({n} speeches between them)")
         if o["w"] >= 60 and sum(o["sph"]):
-            j = max(range(7), key=lambda k: o["sph"][k])
+            j = main_sph(o["sph"])
             pct = round(100 * o["sph"][j] / max(1, o["w"]))
             if pct >= 35:
                 ins.append(f"{min(pct, 100)}% of their words touch {SPHERES[j]}")
@@ -235,7 +238,7 @@ def main():
             lead, share = (x, p["wab"]) if p["wab"] >= p["wba"] else (y, p["wba"])
             ins.append(f"{V[lead]['n']} does {round(100 * share / tot)}% of the talking")
         if sum(p["sph"]):
-            j = max(range(7), key=lambda k: p["sph"][k])
+            j = main_sph(p["sph"])
             ins.append(f"{SPHERES[j].capitalize()} runs through {min(100, round(100 * p['sph'][j] / max(1, tot)))}% of their words")
         if len(p["books"]) > 1:
             ins.append(f"Their conversation runs across {len(p['books'])} books")
@@ -243,7 +246,7 @@ def main():
                           "spans": p["spans"], "sph": p["sph"], "books": sorted(p["books"]),
                           "cloud": [[t, c] for t, c in pcount[(x, y)].most_common(16)], "ins": ins})
     # SourceView Together's named stories, for Play mode's story picker
-    out_spans = [s[:7] + [s[8]] for s in S]
+    out_spans = [s[:7] + [s[8]] + ([s[9]] if s[9] else []) for s in S]
     if a.stories.exists():
         st = story_mod.load_stories(a.stories, books)
         span_story, unassigned = story_mod.assign(out_spans, st)

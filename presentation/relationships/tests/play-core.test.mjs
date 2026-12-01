@@ -45,15 +45,15 @@ test('scopeSpans: fixture scopes', () => {
 test('scopeSpans: real Genesis', () => {
   const D = realData(), idx = C.scopeSpans(D, { t: 'book', b: 0 }, null);
   assert.equal(idx.length, 611);
-  assert.equal(C.castOf(D, idx).length, 103);
+  assert.equal(C.castOf(D, idx).length, 105);   // co-speakers included
 });
 
 test('scopeSpans: real whole Bible and testaments', () => {
   const D = realData(), n = (t) => C.scopeSpans(D, { t }, null);
   assert.equal(n('all').length, 6347);              // 6,485 less the Compiler's 117 and the 21 one-speech letters
-  assert.equal(C.castOf(D, n('all')).length, 1227);
+  assert.equal(C.castOf(D, n('all')).length, 1246);   // co-speakers included
   assert.equal(n('nt').length, 1769);
-  assert.equal(C.castOf(D, n('nt')).length, 315);
+  assert.equal(C.castOf(D, n('nt')).length, 319);   // co-speakers included
   assert.equal(n('ot').length, 4578);
 });
 
@@ -173,7 +173,7 @@ test('memory: max counts come from the whole scope', () => {
 
 test('memory: fire sets heat 1 and counts', () => {
   const M = C.createMemory(fixture(), ALL8), r = M.fire(0);
-  assert.deepEqual(r, { from: 0, to: [1], edges: [0], ripple: false });
+  assert.deepEqual(r, { from: 0, co: [], to: [1], edges: [0], ripple: false });
   assert.equal(M.nodeHeat[0], 1);
   assert.equal(M.nodeHeat[1], 1);
   assert.equal(M.edgeHeat[0], 1);
@@ -225,7 +225,7 @@ test('memory: scrubTo equals firing then fully decaying', () => {
 
 test('memory: self-address ripples', () => {
   const M = C.createMemory(fixture(), ALL8), r = M.fire(2);
-  assert.deepEqual(r, { from: 1, to: [], edges: [], ripple: true });
+  assert.deepEqual(r, { from: 1, co: [], to: [], edges: [], ripple: true });
   assert.equal(M.edgeHeat.reduce((a, b) => a + b, 0), 0);
   assert.equal(M.nodeHeat[1], 1);
 });
@@ -380,4 +380,34 @@ test('sphere filter: a speech counts for every sphere its words are tagged with 
     assert.equal(n(j), tagged, D.spheres[j]);
     assert.ok(n(j) > total * 0.1, `${D.spheres[j]}: ${n(j)} of ${total}`);
   }
+});
+
+const SL = load('spheres.js');
+test('main sphere: a tie is settled by context, then by the rarer sphere, never by list order', () => {
+  const D = realData();
+  // family and celebration tied, no context: celebration is rarer across the Bible
+  assert.equal(SL.main(D, [5, 0, 0, 0, 0, 0, 5]), 6);
+  // the same tie, but the conversation leans family: family
+  assert.equal(SL.main(D, [5, 0, 0, 0, 0, 0, 5], [[9, 0, 0, 0, 0, 0, 2]]), 0);
+  assert.equal(SL.main(D, [0, 0, 0, 0, 0, 0, 0]), -1);
+  // across all speeches, Communication and Celebration now win their fair share of ties
+  const won = new Array(7).fill(0);
+  D.spans.forEach((s, si) => { const j = C.speechSphere(D, si); if (j >= 0) won[j]++; });
+  assert.ok(won[5] > 100 && won[6] > 100, JSON.stringify(won));   // was 40 and 46 when ties went by list order
+});
+
+test('untagged speeches: grey (-1) and in no sphere filter', () => {
+  const D = realData(), si = D.spans.findIndex((s) => !s[7].some((x) => x > 0));
+  assert.ok(si >= 0);
+  assert.equal(C.speechSphere(D, si), -1);
+  for (let j = 0; j < 7; j++) assert.equal(C.leansTo(D, si, new Set([j])), false);
+});
+
+test('co-speakers: both speak, both are in the cast and the caption', () => {
+  const D = realData(), si = D.spans.findIndex((s) => s.length > 8);
+  const sp = C.speakers(D, si);
+  assert.ok(sp.length > 1);
+  for (const v of sp) assert.ok([...C.castOf(D, Int32Array.from([si]))].includes(v));
+  assert.ok(C.caption(D, si, 1).who.includes(' & '));
+  assert.ok(C.scopeSpans(D, { t: 'voice', v: sp[1] }, null).includes(si));
 });

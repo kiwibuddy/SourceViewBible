@@ -192,7 +192,7 @@ function wordList(ids,val,mx){return `<div class="plist">${ids.map(i=>`<button c
 function openWord(showAll=false){if(!WD)return;const I=wordIndex();openState={t:'w'};
   const cands=I.W.words.filter(w=>w[0].startsWith(WD.base)).slice(0,12),t=Math.max(1,WD.total),r=WD.role;
   const top=WD.top.slice(0,12),hearers=V.map((v,i)=>i).filter(i=>WD.heard[i]>0).sort((a,b)=>WD.heard[b]-WD.heard[a]).slice(0,8);
-  const women=WD.top.filter(i=>V[i].g==='F'),pairs=[...WD.pc.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8),sj=argmax(WD.sph),sphT=Math.max(1,WD.sph.reduce((a,b)=>a+b,0));
+  const women=WD.top.filter(i=>V[i].g==='F'),pairs=[...WD.pc.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8),sj=window.SPHERES_LOGIC.main(D,WD.sph),sphT=Math.max(1,WD.sph.reduce((a,b)=>a+b,0));
   const ins=[];if(top[0]!==undefined)ins.push(`${V[top[0]].n} says it most: ${fmt(WD.cnt[top[0]])} times (${Math.round(100*WD.cnt[top[0]]/t)}%)`);
   // the red (God) colour is several voices (God, Jesus…): name them so the figure matches the list below
   const dv=[...WD.div.entries()].sort((a,b)=>b[1]-a[1]),dn=dv.map(([i,n])=>`${V[i].n} ${fmt(n)}`);
@@ -212,7 +212,7 @@ function openWord(showAll=false){if(!WD)return;const I=wordIndex();openState={t:
     ${hearers.length?`<div class="sec"><h5>Who hears it <em>times</em></h5>${wordList(hearers,WD.heard,WD.heard[hearers[0]])}</div>`:''}
     <div class="sec"><h5>Who is speaking</h5>${seg(roles,t)}</div>
     ${WD.gen.F+WD.gen.M+WD.gen.U?`<div class="sec"><h5>Women and men <em>of the speakers</em></h5>${seg(gens,gt)}</div>`:''}
-    <div class="sec"><h5>Spheres of life <em>mix of sphere tags on its uses</em></h5>${sphBar(WD.sph)}</div>
+    <div class="sec"><h5>Spheres of life <em>share of its uses</em></h5>${sphBar(WD.sph,WD.total)}</div>
     <div class="sec"><h5>Where it appears</h5>${bookStrip([...WD.books.entries()],'#F2EAE0')}</div>
     ${pairs.length?`<div class="sec"><h5>Said from one to another</h5><div class="plist">${pairs.map(([e,n])=>{const p=P[e];return `<button class="pr" data-pair="${e}"><span class="nm"><span style="color:${RC[V[p.a].r]}">${esc(V[p.a].n)}</span>&nbsp;⇄&nbsp;<span style="color:${RC[V[p.b].r]}">${esc(V[p.b].n)}</span></span><span class="ct">${n}</span></button>`;}).join('')}</div></div>`:''}
     <div class="sec"><h5>Every time it appears <em>tap to read the verse</em></h5>${occHTML(WD.occ,showAll?1e9:60)}</div>
@@ -231,7 +231,7 @@ const tip=$('#tip');
 if(S.onHover)S.onHover((h,m)=>{if(!h||!m){tip.classList.remove('on');return;}
   if(h.t==='v'){const v=V[h.i],top=adj[h.i].slice().sort((a,b)=>pw(b)-pw(a))[0];
     tip.innerHTML=`<b style="color:${RC[v.r]}">${esc(v.n)}</b>${R1[v.r]} · ${v.w?fmt(v.w)+' words':'spoken to '+v.heard+' times'}${top!==undefined?`<br><em>Most with ${esc(V[other(top,h.i)].n)} (${pw(top)})</em>`:''}`;}
-  else{const p=P[h.i],j=argmax(p.sph);tip.innerHTML=`<b>${esc(V[p.a].n)} ⇄ ${esc(V[p.b].n)}</b>${p.ab+p.ba} speeches · ${fmt(p.wab+p.wba)} words${j>=0?`<br><em>Mostly ${SPHN[j].toLowerCase()}</em>`:''}`;}
+  else{const p=P[h.i],j=window.SPHERES_LOGIC.main(D,p.sph),pw=p.wab+p.wba;tip.innerHTML=`<b>${esc(V[p.a].n)} ⇄ ${esc(V[p.b].n)}</b>${p.ab+p.ba} speeches · ${fmt(pw)} words${j>=0?`<br><em>Most tagged: ${SPHN[j].toLowerCase()} (${Math.round(100*Math.min(1,p.sph[j]/Math.max(1,pw)))}% of words)</em>`:''}`;}
   const x=Math.min(innerWidth-300,m.x+16),y=Math.min(innerHeight-90,m.y+16);tip.style.transform=`translate(${x}px,${y}px)`;tip.classList.add('on');});
 if(S.onClick)S.onClick(h=>{if(!h){if(mobile()&&panel.classList.contains('open'))closePanel();return;}if(h.t==='v')openVoice(h.i);else openPair(h.i);});
 
@@ -429,9 +429,12 @@ function egoSVG(i,list){const c=RC[V[i].r],n=list.length;if(!n)return '';const m
   list.forEach((e,k)=>{const j=other(e,i),a=(k/n)*Math.PI*2-Math.PI/2,x=100+78*Math.cos(a),y=100+78*Math.sin(a),r=4+7*Math.sqrt((V[j].w||1)/Math.max(1,V[i].w,V[j].w));
     s+=`<circle cx="${x}" cy="${y}" r="${Math.min(11,r)}" fill="${RC[V[j].r]}" style="cursor:pointer" data-pair="${e}"><title>${esc(V[j].n)}: ${pw(e)} speeches</title></circle>`;});
   return `<svg viewBox="0 0 200 200" width="200" height="200"><style>@keyframes dash{to{stroke-dashoffset:0}}</style>${s}<circle cx="100" cy="100" r="15" fill="${c}"/><circle cx="100" cy="100" r="24" fill="none" stroke="${c}" stroke-opacity=".35"/></svg>`;}
-function sphBar(sph){const t=sph.reduce((a,b)=>a+b,0);if(!t)return '<div class="empty">No sphere tags on these words.</div>';
-  return `<div class="sphbar">${sph.map((x,k)=>x?`<span style="flex:${x};background:${SPHC[k]}" title="${SPHN[k]} ${Math.round(100*x/t)}%"></span>`:'').join('')}</div>
-    <div class="sphkey">${sph.map((x,k)=>x?[x,k]:null).filter(Boolean).sort((a,b)=>b[0]-a[0]).map(([x,k])=>`<span><i style="background:${SPHC[k]}"></i>${SPHN[k]} ${Math.round(100*x/t)}%</span>`).join('')}</div>`;}
+/* each sphere's share of the words (or uses): one bar per sphere, out of the same total as the rose and the insight
+   lines. The research tags phrases and a phrase can touch several spheres, so the shares overlap and can add past 100%. */
+function sphBar(sph,words){if(!sph.some(x=>x>0))return '<div class="empty">No sphere tags on these words.</div>';
+  const sh=window.SPHERES_LOGIC.share(sph,words),ord=sh.map((x,k)=>[x,k]).filter(([x])=>x>0).sort((a,b)=>b[0]-a[0]);
+  return `<div class="sphrows">${ord.map(([x,k])=>`<div class="sphrow"><span class="l">${SPHN[k]}</span><span class="b"><i style="width:${(100*x).toFixed(1)}%;background:${SPHC[k]}"></i></span><span class="v">${Math.max(1,Math.round(100*x))}%</span></div>`).join('')}</div>
+    <p class="hint-s">Share of words touching each sphere. A phrase can speak to several spheres, so these add up to more than 100%.</p>`;}
 
 /* ── voice panel ── */
 function openVoice(i,fly=true){const v=V[i],c=RC[v.r];openState={t:'v',i};focus(i,fly);
@@ -453,7 +456,7 @@ function openVoice(i,fly=true){const v=V[i],c=RC[v.r];openState={t:'v',i};focus(
     ${v.ins.length?`<div class="ins${WD?' sec':''}" style="--c:${c}">${v.ins.map(t=>`<div class="in">${esc(t)}</div>`).join('')}</div>`:''}
     ${top.length?`<div class="sec"><h5>Who they spoke with <em>speeches out → ← in</em></h5><div class="two"><div>${egoSVG(i,top)}</div><div class="plist">${plist}</div></div></div>`:''}
     ${v.w?`<div class="sec"><h5>Signature words</h5>${cloudHTML(v.cloud,c)}</div>
-    <div class="sec"><h5>Sphere fingerprint <em>words touching each sphere</em></h5><div class="two"><div>${roseSVG(v.sph,v.w,c)}</div><div>${sphBar(v.sph)}</div></div></div>
+    <div class="sec"><h5>Sphere fingerprint <em>share of their words touching each sphere</em></h5><div class="two"><div>${roseSVG(v.sph,v.w,c)}</div><div>${sphBar(v.sph,v.w)}</div></div></div>
     <div class="sec"><h5>Where they speak</h5>${bookStrip(v.books,c)}</div>
     <div class="sec"><h5>First words</h5>${quote(v.first,c,'First heard')}</div>
     ${v.longest!==v.first?`<div class="sec"><h5>Longest speech</h5>${quote(v.longest,c,'Longest')}</div>`:''}`
@@ -478,7 +481,7 @@ function openPair(e,showAll=false){const p=P[e],A=V[p.a],Bv=V[p.b],ca=RC[A.r],cb
       <div class="blab"><span>${esc(A.n)} ${Math.round(100*p.wab/tot)}%</span><span>${esc(Bv.n)} ${Math.round(100*p.wba/tot)}%</span></div></div>
     ${WD?wordSectionPair(e):''}
     ${p.ins.length?`<div class="ins sec" style="--c:${ca}">${p.ins.map(t=>`<div class="in">${esc(t)}</div>`).join('')}</div>`:''}
-    <div class="sec"><h5>Spheres of life in this relationship <em>mix of sphere tags</em></h5>${sphBar(p.sph)}</div>
+    <div class="sec"><h5>Spheres of life in this relationship <em>share of their words</em></h5>${sphBar(p.sph,p.wab+p.wba)}</div>
     <div class="sec"><h5>Words that define it</h5>${cloudHTML(p.cloud,ca)}</div>
     <div class="sec"><h5>The conversation <em>${p.spans.length} speeches, in Bible order</em></h5><div class="tl">${tl}
       ${!showAll&&p.spans.length>36?`<button class="btn more" data-more="${e}">Show all ${p.spans.length}</button>`:''}</div></div>
