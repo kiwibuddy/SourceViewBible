@@ -399,13 +399,14 @@ body.cinema #gl{cursor:default}
 #cine-title h2{font:400 clamp(44px,7vw,96px)/1 var(--display);color:#fff;letter-spacing:-.01em}
 #cine-title p{margin-top:12px;font:600 15px var(--sans);letter-spacing:.06em;color:var(--ink-2)}
 #cine-cap{position:fixed;left:6vw;right:6vw;bottom:calc(118px + env(safe-area-inset-bottom));z-index:12;pointer-events:none;max-width:880px;transition:opacity .35s}
+#cine-cap .of{margin-bottom:6px;font:700 11.5px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--ink-2);text-shadow:0 1px 8px rgba(0,0,0,.9)}
 #cine-cap .story{margin-bottom:4px;font:400 clamp(26px,3.4vw,44px)/1.05 var(--display);color:var(--acc);text-shadow:0 2px 18px rgba(0,0,0,.9)}
 #cine-cap .who{font:700 clamp(18px,2.2vw,28px)/1.2 var(--sans);color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.9)}
 #cine-cap .ref{margin-top:6px;font:700 12.5px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2);text-shadow:0 1px 8px rgba(0,0,0,.9)}
 #cine-cap .ex{margin-top:10px;font:italic 400 clamp(18px,2vw,26px)/1.4 var(--read);color:var(--cream);text-shadow:0 2px 14px rgba(0,0,0,.9)}
 #cine-cap .cred{margin-top:8px;font:600 10.5px var(--sans);letter-spacing:.06em;color:var(--ink-3);display:none}
 #cine-cap.ex-on .cred{display:block}
-#cine-cap .story:empty,#cine-cap .who:empty,#cine-cap .ref:empty,#cine-cap .ex:empty{display:none}
+#cine-cap .of:empty,#cine-cap .story:empty,#cine-cap .who:empty,#cine-cap .ref:empty,#cine-cap .ex:empty{display:none}
 #cine-auto{position:fixed;left:50%;top:calc(18px + env(safe-area-inset-top));transform:translateX(-50%);z-index:13;padding:9px 16px;border-radius:999px;font:700 12.5px var(--sans);color:var(--ink);display:none}
 #cine-auto.on{display:block}
 #cine-cog{position:fixed;right:18px;top:calc(18px + env(safe-area-inset-top));z-index:13;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;color:var(--ink-2)}
@@ -574,7 +575,7 @@ body.cinema.idle{cursor:none}
 </section>
 <div id="cinema" aria-hidden="true">
   <div id="cine-title"><h2></h2><p></p></div>
-  <div id="cine-cap" aria-live="polite"><div class="story"></div><div class="who"></div><div class="ref"></div><div class="ex"></div><div class="cred">NLT © Tyndale House Foundation</div></div>
+  <div id="cine-cap" aria-live="polite"><div class="of"></div><div class="story"></div><div class="who"></div><div class="ref"></div><div class="ex"></div><div class="cred">NLT © Tyndale House Foundation</div></div>
   <div id="cine-start" class="glass"><h3></h3><p></p><button id="cine-big" aria-label="Play (Space)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></button><small>Press Space or Enter to play</small></div>
   <button id="cine-auto" class="glass">Auto camera</button>
   <button id="cine-cog" class="glass" aria-label="Play settings (,)" title="Settings (,)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
@@ -2265,6 +2266,9 @@ function syncCaption(){if(!S)return;const cap=$('#cine-cap');
   let c;if(slow)c=C.caption(D,si,SET.cap);else{const s=D.spans[si];c={who:`${B[s[2]].n} ${parseInt(s[3],10)}`,ref:'',ex:''};}
   /* the story the speech belongs to, as a title over the names (not in a single-story run, where it's the run's own title) */
   const st=S.scope.t!=='story'&&D.spanStory?D.spanStory[si]:-1;cap.querySelector('.story').textContent=st>=0&&STORIES[st]?STORIES[st].t:'';
+  /* in a reading plan, where this story falls in the plan: "Story 3 of 26" */
+  const pl=S.scope.t==='plan'&&D.plans?D.plans[S.scope.p]:null,pk=pl&&st>=0?pl.s.indexOf(st):-1;
+  cap.querySelector('.of').textContent=pk>=0?`Story ${pk+1} of ${pl.s.length}`:'';
   cap.querySelector('.who').textContent=c.who;cap.querySelector('.ref').textContent=c.ref;
   cap.querySelector('.ex').textContent=c.ex?`“${c.ex}”`:'';cap.classList.toggle('ex-on',!!c.ex);cap.style.opacity='1';}
 window.PLAY_HOOKS.push({frame:()=>syncCaption(),start:()=>{if(S){S.capKey='';}$('#cine-cap').style.opacity='0';if(cogp.classList.contains('open'))renderCog();},

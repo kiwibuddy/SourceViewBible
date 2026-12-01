@@ -336,6 +336,9 @@ function syncCaption(){if(!S)return;const cap=$('#cine-cap');
   let c;if(slow)c=C.caption(D,si,SET.cap);else{const s=D.spans[si];c={who:`${B[s[2]].n} ${parseInt(s[3],10)}`,ref:'',ex:''};}
   /* the story the speech belongs to, as a title over the names (not in a single-story run, where it's the run's own title) */
   const st=S.scope.t!=='story'&&D.spanStory?D.spanStory[si]:-1;cap.querySelector('.story').textContent=st>=0&&STORIES[st]?STORIES[st].t:'';
+  /* in a reading plan, where this story falls in the plan: "Story 3 of 26" */
+  const pl=S.scope.t==='plan'&&D.plans?D.plans[S.scope.p]:null,pk=pl&&st>=0?pl.s.indexOf(st):-1;
+  cap.querySelector('.of').textContent=pk>=0?`Story ${pk+1} of ${pl.s.length}`:'';
   cap.querySelector('.who').textContent=c.who;cap.querySelector('.ref').textContent=c.ref;
   cap.querySelector('.ex').textContent=c.ex?`“${c.ex}”`:'';cap.classList.toggle('ex-on',!!c.ex);cap.style.opacity='1';}
 window.PLAY_HOOKS.push({frame:()=>syncCaption(),start:()=>{if(S){S.capKey='';}$('#cine-cap').style.opacity='0';if(cogp.classList.contains('open'))renderCog();},
