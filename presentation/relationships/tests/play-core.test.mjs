@@ -370,3 +370,10 @@ test('plan and set links round-trip', () => {
   assert.equal(C.parsePlayHash(D, '#play=set:NOPE'), null);
   assert.equal(C.parsePlayHash(D, '#play=plan:nope'), null);
 });
+
+test('sphere filter: a speech counts when it leans toward the sphere more than the Bible does (real data)', () => {
+  const D = realData(), f = (j) => ({ okV: new Uint8Array(D.voices.length).fill(1), sph: new Set([j]) });
+  const n = (j) => C.scopeSpans(D, { t: 'all' }, f(j)).length, total = C.scopeSpans(D, { t: 'all' }, null).length;
+  /* every sphere has a real share of the conversations, Communication and Celebration included */
+  for (let j = 0; j < 7; j++) assert.ok(n(j) > total * 0.1, `${D.spheres[j]}: ${n(j)} of ${total}`);
+});

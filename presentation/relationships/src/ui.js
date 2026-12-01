@@ -13,6 +13,11 @@ const NATS=['Divine','Human','Angelic','Demonic','Other'];
 const MINW=[0,10,50,100,500,1000,5000];
 const NT0=B.findIndex(b=>b.t===1||b.t==='1');
 const argmax=a=>{let j=-1,m=0;a.forEach((x,k)=>{if(x>m){m=x;j=k;}});return j;};
+/* Sphere filter: a voice, thread or speech counts for a sphere when that sphere's share of its tagged words is at
+   least the Bible-wide share (it leans that way more than the Bible does). Picking only the largest sphere left
+   Communication and Celebration almost empty, because Religion and Government outweigh them nearly everywhere. */
+const SPH_BASE=(()=>{const t=[0,0,0,0,0,0,0];D.voices.forEach(v=>v.sph.forEach((x,j)=>t[j]+=x));const T=t.reduce((a,b)=>a+b,0)||1;return t.map(x=>x/T);})();
+const leans=(a,set)=>{const T=a.reduce((x,y)=>x+y,0);if(!T)return false;for(const j of set)if(a[j]>0&&a[j]/T>=SPH_BASE[j])return true;return false;};
 
 /* adjacency and lookups */
 const adj=V.map(()=>[]);P.forEach((p,e)=>{adj[p.a].push(e);adj[p.b].push(e);});
@@ -36,12 +41,12 @@ function apply(push=true){
   V.forEach((v,i)=>{let ok=st.roles.has(v.r)&&st.g.has(v.g)&&v.nat.some(n=>st.nat.has(n))&&v.w>=MINW[st.min];
     if(ok&&st.voc.size)ok=v.voc.some(x=>st.voc.has(x));
     if(ok&&!fullEra)ok=v.era.some(x=>x>=st.era[0]&&x<=st.era[1]);
-    if(ok&&st.sph.size){const j=argmax(v.sph);ok=j>=0&&st.sph.has(j);}
+    if(ok&&st.sph.size)ok=leans(v.sph,st.sph);
     if(ok&&bs){ok=false;for(const b of vBooks[i])if(bs.has(b)){ok=true;break;}}
     okV[i]=ok?1:0;});
   /* a thread shows when either voice matches, so "Women" shows every conversation a woman is part of; partners stay lit but dimmer */
   const partner=new Uint8Array(V.length);
-  P.forEach((p,e)=>{let ok=okV[p.a]||okV[p.b];if(ok&&bs)ok=p.books.some(b=>bs.has(b));if(ok&&st.sph.size)ok=st.sph.has(argmax(p.sph));okE[e]=ok?1:0;
+  P.forEach((p,e)=>{let ok=okV[p.a]||okV[p.b];if(ok&&bs)ok=p.books.some(b=>bs.has(b));if(ok&&st.sph.size)ok=leans(p.sph,st.sph);okE[e]=ok?1:0;
     if(ok){if(!okV[p.a])partner[p.a]=1;if(!okV[p.b])partner[p.b]=1;}});
   const f=st.focus,inF=new Uint8Array(V.length);if(f>=0){inF[f]=1;adj[f].forEach(e=>{inF[other(e,f)]=1;});}
   const nt=new Float32Array(V.length),et=new Float32Array(P.length);
