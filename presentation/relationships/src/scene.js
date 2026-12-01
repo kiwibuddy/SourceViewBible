@@ -178,7 +178,14 @@ R.setNodeTargets=a=>{nodeTarget.set(a);lodCheck();};
 R.setEdgeTargets=(a,raw)=>{for(let e=0;e<E;e++)edgeTarget[e]=raw?a[e]:a[e]*edgeBase[e];};
 R.setSizeOverride=a=>{sizeT.set(a||size0);overridden=!!a;lodCheck();};
 R.setFocus=i=>{R.focus=i;refreshHi();lodCheck();};
-R.setEdgeColorMode=m=>{ec.set(m==='sphere'?ecSph:ecRole);aEC.needsUpdate=true;};
+/* by sphere: each thread in its main sphere, or, with a sphere filter on (picked: a Set), in the picked sphere it
+   uses most, so a Celebration filter shows Celebration threads in Celebration's colour. Play keeps the main sphere. */
+const ecPick=new Float32Array(E*6);
+R.setEdgeColorMode=(m,picked)=>{if(m!=='sphere'){ec.set(ecRole);aEC.needsUpdate=true;return;}
+  if(!picked||!picked.size){ec.set(ecSph);aEC.needsUpdate=true;return;}
+  P.forEach((p,e)=>{let j=-1,m=0;for(const k of picked)if(p.sph[k]>m){m=p.sph[k];j=k;}
+    if(j<0){ecPick.set(ecSph.subarray(e*6,e*6+6),e*6);return;}const c=new THREE.Color(SPH_COL[j]);ecPick.set([c.r,c.g,c.b,c.r,c.g,c.b],e*6);});
+  ec.set(ecPick);aEC.needsUpdate=true;};
 R.setPulseEdges=list=>{pulseEdges=list.slice(0,160);};
 R.onHover=fn=>{R._hover=fn;};R.onClick=fn=>{R._click=fn;};
 R.intro=()=>U.uT.value;

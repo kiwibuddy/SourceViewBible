@@ -56,7 +56,7 @@ function apply(push=true){
     V.forEach((v,i)=>{const c=WD.cnt[i],h=WD.heard[i];nt[i]=okV[i]?(c>0?1:h>0?.4:.02):(c>0?.14:.01);if(i===f)nt[i]=1;sizes[i]=c>0?8+52*Math.sqrt(c/WD.maxCnt):h>0?6:4;});
     P.forEach((p,e)=>{const c=WD.pc.get(e)||0;et[e]=c&&(okV[p.a]||okV[p.b])?.3+.7*Math.sqrt(c/WD.maxPc):0;});
     pulse=[...WD.pc.keys()].filter(e=>et[e]>0).sort((a,b)=>WD.pc.get(b)-WD.pc.get(a));}
-  if(S.setNodeTargets){S.setNodeTargets(nt);S.setEdgeTargets(et,raw);if(S.setSizeOverride)S.setSizeOverride(sizes);S.setFocus(f);S.setEdgeColorMode(st.sc?'sphere':'role');
+  if(S.setNodeTargets){S.setNodeTargets(nt);S.setEdgeTargets(et,raw);if(S.setSizeOverride)S.setSizeOverride(sizes);S.setFocus(f);S.setEdgeColorMode(st.sc?'sphere':'role',st.sph);
     S.setPulseEdges(pulse||P.map((p,e)=>e).filter(e=>f>=0?(P[e].a===f||P[e].b===f):okE[e]).sort((a,b)=>pw(b)-pw(a)));}
   let nv=0,ne=0,nw=0;V.forEach((v,i)=>{if(okV[i]){nv++;nw+=v.w;}});okE.forEach(x=>ne+=x);
   if(WD){let vs=0,es=0;V.forEach((v,i)=>{if(okV[i]&&WD.cnt[i]>0)vs++;});WD.pc.forEach((c,e)=>{if(et[e]>0)es++;});
