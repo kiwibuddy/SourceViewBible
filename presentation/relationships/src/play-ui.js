@@ -114,17 +114,21 @@ function frame(dt,t){if(!S)return;S.t=t;FX.update(t);
 /* ── the camera: it plans ahead from the speeches it knows are coming (DR.plan) and moves on critically
    damped springs, so it eases into every move, leans toward a far jump before it happens (easing out and
    tilting up to see across), then settles back in. No snaps, no per-speech pumping. ── */
-function camInit(){const c=R.camState();S.cs={t:c.t.map(x=>({x,v:0})),r:{x:c.r,v:0},th:{x:c.th,v:0},ph:{x:c.ph,v:0}};S.thT=c.th;S.thA=c.th;S.phT=1.28;S.pairKey='';}
+function camInit(){if(S)S.zh=null;const c=R.camState();S.cs={t:c.t.map(x=>({x,v:0})),r:{x:c.r,v:0},th:{x:c.th,v:0},ph:{x:c.ph,v:0}};S.thT=c.th;S.thA=c.th;S.phT=1.28;S.pairKey='';}
 function drive(dt,t){if(!S.cs)camInit();const cs=S.cs,spb=1/(S.factor*C.SPEEDS[S.speed]);let tgt;
+  /* speeches per screen second: past ~20 (whole Bible, testaments) each lasts a blink, so the zoom follows the story under
+     way as before, with only the speech firing and the next two made to fit; slower runs fit the next eight, widen
+     promptly and hold the wide shot a moment before easing back, so a far thread is caught and the camera never pumps */
+  const rate=S.n/Math.max(1e-6,S.starts[S.n]*spb),fast=S.fastCam=rate>20;
   S.thT+=.045*dt;S.thA=(S.thA??S.thT)+.045*dt;   /* a slow, steady orbit keeps the depth alive; thA is where that orbit alone would be */
   if(S.phase==='intro'||S.phase==='end'||S.gathered){
     const pts=S.phase==='end'?V.map((v,i)=>i).filter(i=>S.mem.fired[i]).map(pointOf):[...S.cast].map(pointOf);
     tgt=frameFor(pts.length?pts:[...S.cast].map(pointOf));S.phT=1.25;}
-  else{const p=DR.plan(D,S.idx,S.starts,S.tBase,spb,R.pos,safeView(),cs.th.x,cs.ph.x,{lead:1.8,trail:1.2,minDist:.5,maxDist:R.HOME_R()*1.3,crowd:14,quantile:.85});   /* fast runs follow the story under way */
+  else{const p=DR.plan(D,S.idx,S.starts,S.tBase,spb,R.pos,safeView(),cs.th.x,cs.ph.x,{lead:1.8,trail:1.2,minDist:.5,maxDist:R.HOME_R()*1.3,crowd:14,quantile:.85,mustN:fast?2:8});   /* fast runs follow the story under way */
     /* everyone whose name is showing stays in frame too, so no name or thread is left off screen */
     const named=SET.labels==='off'?[]:labelList().filter(x=>x.op>.3).map(x=>pointOf(x.i));
     const needNames=named.length?Math.min(R.HOME_R()*1.3,DR.fitDistance(named,p.center,cs.th.x,cs.ph.x,safeView())):0;
-    tgt={t:p.center,r:Math.max(p.dist,needNames)};
+    tgt={t:p.center,r:fast?Math.max(p.dist,needNames):DR.holdZoom(S.zh||(S.zh={}),Math.max(p.dist,needNames),dt)};
     /* turn part of the way toward seeing the exchange, or the coming jump, side-on; only when that changes */
     const key=p.k+'|'+(p.jump>.25?1:0);
     /* at most one new side-on turn every 2.5 s, and never more than half a turn either side of the slow orbit, so it can't spin round and round */
@@ -132,7 +136,7 @@ function drive(dt,t){if(!S.cs)camInit();const cs=S.cs,spb=1/(S.factor*C.SPEEDS[S
     S.thT=Math.max(S.thA-Math.PI/2,Math.min(S.thA+Math.PI/2,S.thT));
     S.phT=1.28+.1*Math.sin(t*.09)-.28*Math.min(1,p.jump/.8);}   /* tilt up to see across a big jump */
   for(let a=0;a<3;a++)DR.spring(cs.t[a],tgt.t[a],1.6,dt);
-  DR.spring(cs.r,tgt.r,1.4,dt);DR.spring(cs.th,S.thT,.8,dt);DR.spring(cs.ph,S.phT,1,dt);
+  DR.spring(cs.r,tgt.r,S.fastCam?1.4:tgt.r>cs.r.x?3.2:1.1,dt);   /* out promptly so a far thread is caught, back in softly */DR.spring(cs.th,S.thT,.8,dt);DR.spring(cs.ph,S.phT,1,dt);
   R.driveCamera(cs.t.map(s=>s.x),cs.r.x,cs.th.x,cs.ph.x);}
 function end(){S.phase='end';
   const ttl=C.scopeTitle(D,S.scope),eh=$('#cine-end h3');eh.textContent=`${ttl}: ${fmt(S.n)} conversation${S.n>1?'s':''}, ${fmt(S.cast.length)} voices`;eh.classList.toggle('long',ttl.length>22);$('#cine-end p').textContent=C.orderLabel(D,S.scope);
@@ -187,7 +191,10 @@ $('#cine-end').addEventListener('click',e=>{const b=e.target.closest('[data-end]
   if(a==='again')replay();else if(a==='explore')exit({explore:true});else{exit();if(window.REL_PLAY.openPicker)window.REL_PLAY.openPicker();}});
 
 /* the presenter takes the camera by dragging, pinching or scrolling */
-function onManual(){if(!S||S.cam==='free')return;S.cam='free';$('#cine-auto').classList.add('on');showControls();}
+function onManual(){if(!S)return;S.manualT=performance.now();if(S.cam==='free')return;S.cam='free';$('#cine-auto').classList.add('on');showControls();}
+/* a drag or scroll takes the camera for a look around; after 8 s untouched while playing, auto takes it back, so a stray
+   trackpad scroll can't leave the run unframed. Choosing Free in the settings keeps it free. */
+setInterval(()=>{if(S&&S.cam==='free'&&SET.camera==='auto'&&!S.paused&&S.manualT&&performance.now()-S.manualT>8000){S.cam='auto';camInit();$('#cine-auto').classList.remove('on');}},1000);
 
 /* ── controls show on any input and hide after 2.5 s while playing ── */
 let idleT=0;

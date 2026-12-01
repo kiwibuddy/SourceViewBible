@@ -80,7 +80,7 @@ function plan(D,idx,starts,tb,spb,pos,view,th,ph,o){const n=idx.length,minD=o.mi
     if(ka<n)lead=Math.max(.05,Math.min(lead,(starts[ka]-tb)*spb));
     if(kb>=0)trail=Math.max(.05,Math.min(trail,(tb-starts[kb+1])*spb));}
   const hold=Math.min(.6,lead*.35),E=[];
-  for(let i=k+1;i<n;i++){const dt=(starts[i]-tb)*spb;if(dt>lead)break;E.push({i,w:leadWeight(dt,lead,trail,undefined,hold),up:true});}
+  for(let i=k+1;i<n;i++){const dt=(starts[i]-tb)*spb;if(dt>lead)break;E.push({i,w:leadWeight(dt,lead,trail,undefined,hold),up:true,dt});}
   for(let i=Math.min(k,n-1);i>=0;i--){const ago=(tb-starts[i+1])*spb;if(ago>trail)break;E.push({i,w:leadWeight(-1,lead,trail,ago,hold),up:false});}
   let ent=E.filter(e=>e.w>1e-4);
   if(!ent.length)ent=[{i:Math.max(0,Math.min(n-1,k)),w:1,up:false}];
@@ -93,13 +93,23 @@ function plan(D,idx,starts,tb,spb,pos,view,th,ph,o){const n=idx.length,minD=o.mi
      one far-off speech doesn't hold the whole shot wide */
   const need=ent.map(e=>minD+e.w*(Math.max(minD,fitDistance(e.pts,c,th,ph,view))-minD)).sort((a,b)=>a-b);
   let dist=need.length>8&&q<1?need[Math.min(need.length-1,Math.floor(q*need.length))]:need[need.length-1];dist=Math.max(minD,dist);
-  dist=Math.min(maxD,dist);
+  /* the speech under way and any starting within `hold` always fit in full, speaker and every listener, so a thread
+     to a far-off voice is never cut off; the quantile only trims the speeches around them */
+  const must=o.must===undefined?Math.min(lead*.6,1):o.must;let mustD=0;   /* about a second ahead (the zoom needs that long to get there), the next eight speeches at most: further off is the quantile's call */
+  const mustN=o.mustN??8;
+  for(const e of ent)if(e.i===k||(e.up&&e.dt<=must&&e.i<=k+mustN))mustD=Math.max(mustD,fitDistance(e.pts,c,th,ph,view));
+  dist=Math.min(maxD,Math.max(dist,mustD));
   const cur=ent.find(e=>e.i===k)||ent.find(e=>!e.up)||ent[0];
   let jump=0,best=null;
   for(const e of ent)if(e.up){const j=e.w*Math.hypot(e.c[0]-cur.c[0],e.c[1]-cur.c[1],e.c[2]-cur.c[2]);if(j>jump){jump=j;best=e;}}
   const pair=best&&jump>.25?[cur.c,best.c]:cur.pts.length>1?[cur.pts[0],cur.pts[1]]:null;
-  return {center:c,dist,jump,pair,k};}
+  return {center:c,dist,jump,pair,k,mustD};}
+/* Zoom that widens promptly and eases back gently: the held distance follows a rise straight away, and after it
+   stays wide for `hold` s before relaxing toward the target at `rate` (a fraction of the gap per second). A run of
+   quick exchanges to a far voice therefore keeps one wide shot instead of pumping in and out. */
+function holdZoom(h,target,dt,hold=1.2,rate=.55){if(h.r===undefined||target>=h.r){h.r=target;h.t=0;return h.r;}
+  h.t+=dt;if(h.t>hold)h.r+=(target-h.r)*(1-Math.exp(-rate*dt));return h.r;}
 
-const API={gatherLayout,broadsideTheta,fitDistance,spring,leadWeight,plan};
+const API={gatherLayout,broadsideTheta,fitDistance,spring,leadWeight,plan,holdZoom};
 if(typeof module==='object'&&module.exports)module.exports=API;else root.PLAY_DIRECTOR=API;
 })(typeof window!=='undefined'?window:globalThis);

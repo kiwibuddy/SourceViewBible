@@ -396,7 +396,7 @@ body.cinema #gl{cursor:default}
 #cine-cap .cred{margin-top:8px;font:600 10.5px var(--sans);letter-spacing:.06em;color:var(--ink-3);display:none}
 #cine-cap.ex-on .cred{display:block}
 #cine-cap .of:empty,#cine-cap .story:empty,#cine-cap .who:empty,#cine-cap .ref:empty,#cine-cap .ex:empty{display:none}
-#cine-auto{position:fixed;left:50%;top:calc(18px + env(safe-area-inset-top));transform:translateX(-50%);z-index:13;padding:9px 16px;border-radius:999px;font:700 12.5px var(--sans);color:var(--ink);display:none}
+#cine-auto{position:fixed;left:50%;top:calc(84px + env(safe-area-inset-top));transform:translateX(-50%);z-index:13;padding:9px 16px;border-radius:999px;font:700 12.5px var(--sans);color:var(--ink);display:none}
 #cine-auto.on{display:block}
 #cine-head{position:fixed;left:50%;top:calc(20px + env(safe-area-inset-top));transform:translateX(-50%);z-index:12;max-width:calc(100vw - 160px);text-align:center;pointer-events:none;text-shadow:0 2px 14px rgba(0,0,0,.9)}
 #cine-head small{display:block;font:700 11px var(--sans);letter-spacing:.18em;text-transform:uppercase;color:var(--ink-3)}
