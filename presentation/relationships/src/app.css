@@ -398,6 +398,12 @@ body.cinema #gl{cursor:default}
 #cine-cap .of:empty,#cine-cap .story:empty,#cine-cap .who:empty,#cine-cap .ref:empty,#cine-cap .ex:empty{display:none}
 #cine-auto{position:fixed;left:50%;top:calc(18px + env(safe-area-inset-top));transform:translateX(-50%);z-index:13;padding:9px 16px;border-radius:999px;font:700 12.5px var(--sans);color:var(--ink);display:none}
 #cine-auto.on{display:block}
+#cine-head{position:fixed;left:50%;top:calc(20px + env(safe-area-inset-top));transform:translateX(-50%);z-index:12;max-width:calc(100vw - 160px);text-align:center;pointer-events:none;text-shadow:0 2px 14px rgba(0,0,0,.9)}
+#cine-head small{display:block;font:700 11px var(--sans);letter-spacing:.18em;text-transform:uppercase;color:var(--ink-3)}
+#cine-head b{display:block;margin-top:4px;font:400 clamp(20px,2.4vw,30px)/1.1 var(--display);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cine-head{transition:opacity .4s}
+#cinema:has(#cine-start.on) #cine-head,#cinema:has(#cine-end.on) #cine-head{opacity:0}
+@media (max-width:600px){#cine-head{max-width:calc(100vw - 96px)}#cine-head b{font-size:18px}}
 #cine-cog{position:fixed;right:18px;top:calc(18px + env(safe-area-inset-top));z-index:13;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;color:var(--ink-2)}
 #cine-cog svg{width:20px;height:20px}
 #cine-cogp{position:fixed;right:18px;top:calc(70px + env(safe-area-inset-top));z-index:13;width:min(340px,calc(100vw - 36px));max-height:calc(100vh - 220px);overflow:auto;border-radius:18px;padding:14px 16px;display:none}

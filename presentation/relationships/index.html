@@ -409,6 +409,12 @@ body.cinema #gl{cursor:default}
 #cine-cap .of:empty,#cine-cap .story:empty,#cine-cap .who:empty,#cine-cap .ref:empty,#cine-cap .ex:empty{display:none}
 #cine-auto{position:fixed;left:50%;top:calc(18px + env(safe-area-inset-top));transform:translateX(-50%);z-index:13;padding:9px 16px;border-radius:999px;font:700 12.5px var(--sans);color:var(--ink);display:none}
 #cine-auto.on{display:block}
+#cine-head{position:fixed;left:50%;top:calc(20px + env(safe-area-inset-top));transform:translateX(-50%);z-index:12;max-width:calc(100vw - 160px);text-align:center;pointer-events:none;text-shadow:0 2px 14px rgba(0,0,0,.9)}
+#cine-head small{display:block;font:700 11px var(--sans);letter-spacing:.18em;text-transform:uppercase;color:var(--ink-3)}
+#cine-head b{display:block;margin-top:4px;font:400 clamp(20px,2.4vw,30px)/1.1 var(--display);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cine-head{transition:opacity .4s}
+#cinema:has(#cine-start.on) #cine-head,#cinema:has(#cine-end.on) #cine-head{opacity:0}
+@media (max-width:600px){#cine-head{max-width:calc(100vw - 96px)}#cine-head b{font-size:18px}}
 #cine-cog{position:fixed;right:18px;top:calc(18px + env(safe-area-inset-top));z-index:13;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;color:var(--ink-2)}
 #cine-cog svg{width:20px;height:20px}
 #cine-cogp{position:fixed;right:18px;top:calc(70px + env(safe-area-inset-top));z-index:13;width:min(340px,calc(100vw - 36px));max-height:calc(100vh - 220px);overflow:auto;border-radius:18px;padding:14px 16px;display:none}
@@ -575,6 +581,7 @@ body.cinema.idle{cursor:none}
 </section>
 <div id="cinema" aria-hidden="true">
   <div id="cine-title"><h2></h2><p></p></div>
+  <div id="cine-head"><small></small><b></b></div>
   <div id="cine-cap" aria-live="polite"><div class="of"></div><div class="story"></div><div class="who"></div><div class="ref"></div><div class="ex"></div><div class="cred">NLT © Tyndale House Foundation</div></div>
   <div id="cine-start" class="glass"><h3></h3><p></p><button id="cine-big" aria-label="Play (Space)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></button><small>Press Space or Enter to play</small></div>
   <button id="cine-auto" class="glass">Auto camera</button>
@@ -1980,6 +1987,9 @@ function start(scope,opts={}){
   R.onFrame(frame);R.onManualCamera(onManual);
   /* opening beat: frame the whole cast once, show the title card */
   $('#cine-title h2').textContent=C.scopeTitle(D,scope);
+  /* the run's title stays at the top of the screen: what kind of run, then its name */
+  const KIND={book:'Book',story:'Story',set:'Selection',voice:'Voice',pair:'Conversation',plan:'Reading plan'};
+  $('#cine-head small').textContent=KIND[scope.t]||'Play the conversations';$('#cine-head b').textContent=C.scopeTitle(D,scope);
   $('#cine-title p').textContent=`${fmt(n)} conversation${n>1?'s':''} · ${fmt(S.cast.length)} voices · ${C.orderLabel(D,scope)}`;
   $('#cine-end').classList.remove('on');$('#cine-auto').classList.remove('on');
   /* the start card: the scope's title and size, with a big play button (picker, search, panels and links all open here) */

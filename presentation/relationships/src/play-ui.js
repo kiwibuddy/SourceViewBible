@@ -50,6 +50,9 @@ function start(scope,opts={}){
   R.onFrame(frame);R.onManualCamera(onManual);
   /* opening beat: frame the whole cast once, show the title card */
   $('#cine-title h2').textContent=C.scopeTitle(D,scope);
+  /* the run's title stays at the top of the screen: what kind of run, then its name */
+  const KIND={book:'Book',story:'Story',set:'Selection',voice:'Voice',pair:'Conversation',plan:'Reading plan'};
+  $('#cine-head small').textContent=KIND[scope.t]||'Play the conversations';$('#cine-head b').textContent=C.scopeTitle(D,scope);
   $('#cine-title p').textContent=`${fmt(n)} conversation${n>1?'s':''} · ${fmt(S.cast.length)} voices · ${C.orderLabel(D,scope)}`;
   $('#cine-end').classList.remove('on');$('#cine-auto').classList.remove('on');
   /* the start card: the scope's title and size, with a big play button (picker, search, panels and links all open here) */
