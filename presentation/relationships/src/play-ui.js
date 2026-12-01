@@ -334,6 +334,8 @@ function syncCaption(){if(!S)return;const cap=$('#cine-cap');
   const si=S.idx[S.cur],gap=S.cur+1<S.n?(S.starts[S.cur+1]-S.starts[S.cur])/(S.factor*C.SPEEDS[S.speed]):Infinity;
   const slow=gap>=.6,key=S.cur+'|'+SET.cap+'|'+slow;if(key===S.capKey)return;S.capKey=key;
   let c;if(slow)c=C.caption(D,si,SET.cap);else{const s=D.spans[si];c={who:`${B[s[2]].n} ${parseInt(s[3],10)}`,ref:'',ex:''};}
+  /* the story the speech belongs to, as a title over the names (not in a single-story run, where it's the run's own title) */
+  const st=S.scope.t!=='story'&&D.spanStory?D.spanStory[si]:-1;cap.querySelector('.story').textContent=st>=0&&STORIES[st]?STORIES[st].t:'';
   cap.querySelector('.who').textContent=c.who;cap.querySelector('.ref').textContent=c.ref;
   cap.querySelector('.ex').textContent=c.ex?`“${c.ex}”`:'';cap.classList.toggle('ex-on',!!c.ex);cap.style.opacity='1';}
 window.PLAY_HOOKS.push({frame:()=>syncCaption(),start:()=>{if(S){S.capKey='';}$('#cine-cap').style.opacity='0';if(cogp.classList.contains('open'))renderCog();},

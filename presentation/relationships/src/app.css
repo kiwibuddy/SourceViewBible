@@ -388,12 +388,13 @@ body.cinema #gl{cursor:default}
 #cine-title h2{font:400 clamp(44px,7vw,96px)/1 var(--display);color:#fff;letter-spacing:-.01em}
 #cine-title p{margin-top:12px;font:600 15px var(--sans);letter-spacing:.06em;color:var(--ink-2)}
 #cine-cap{position:fixed;left:6vw;right:6vw;bottom:calc(118px + env(safe-area-inset-bottom));z-index:12;pointer-events:none;max-width:880px;transition:opacity .35s}
+#cine-cap .story{margin-bottom:4px;font:400 clamp(26px,3.4vw,44px)/1.05 var(--display);color:var(--acc);text-shadow:0 2px 18px rgba(0,0,0,.9)}
 #cine-cap .who{font:700 clamp(18px,2.2vw,28px)/1.2 var(--sans);color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.9)}
 #cine-cap .ref{margin-top:6px;font:700 12.5px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2);text-shadow:0 1px 8px rgba(0,0,0,.9)}
 #cine-cap .ex{margin-top:10px;font:italic 400 clamp(18px,2vw,26px)/1.4 var(--read);color:var(--cream);text-shadow:0 2px 14px rgba(0,0,0,.9)}
 #cine-cap .cred{margin-top:8px;font:600 10.5px var(--sans);letter-spacing:.06em;color:var(--ink-3);display:none}
 #cine-cap.ex-on .cred{display:block}
-#cine-cap .who:empty,#cine-cap .ref:empty,#cine-cap .ex:empty{display:none}
+#cine-cap .story:empty,#cine-cap .who:empty,#cine-cap .ref:empty,#cine-cap .ex:empty{display:none}
 #cine-auto{position:fixed;left:50%;top:calc(18px + env(safe-area-inset-top));transform:translateX(-50%);z-index:13;padding:9px 16px;border-radius:999px;font:700 12.5px var(--sans);color:var(--ink);display:none}
 #cine-auto.on{display:block}
 #cine-cog{position:fixed;right:18px;top:calc(18px + env(safe-area-inset-top));z-index:13;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;color:var(--ink-2)}
@@ -424,7 +425,7 @@ body.cinema.idle{cursor:none}
 #cine-end .btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 @media (max-width:600px) and (orientation:portrait){
   #cine-cap{bottom:calc(128px + env(safe-area-inset-bottom))}
-  #cine-cap .who{font-size:15px}#cine-cap .ex{font-size:15px}#cine-cap .ref{font-size:10.5px}
+  #cine-cap .story{font-size:24px}#cine-cap .who{font-size:15px}#cine-cap .ex{font-size:15px}#cine-cap .ref{font-size:10.5px}
   #cine-title{bottom:30vh}#cine-title p{font-size:12px}
   #cb-ticks span{display:none}
 }
