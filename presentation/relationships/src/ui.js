@@ -13,11 +13,9 @@ const NATS=['Divine','Human','Angelic','Demonic','Other'];
 const MINW=[0,10,50,100,500,1000,5000];
 const NT0=B.findIndex(b=>b.t===1||b.t==='1');
 const argmax=a=>{let j=-1,m=0;a.forEach((x,k)=>{if(x>m){m=x;j=k;}});return j;};
-/* Sphere filter: a voice, thread or speech counts for a sphere when that sphere's share of its tagged words is at
-   least the Bible-wide share (it leans that way more than the Bible does). Picking only the largest sphere left
-   Communication and Celebration almost empty, because Religion and Government outweigh them nearly everywhere. */
-const SPH_BASE=(()=>{const t=[0,0,0,0,0,0,0];D.voices.forEach(v=>v.sph.forEach((x,j)=>t[j]+=x));const T=t.reduce((a,b)=>a+b,0)||1;return t.map(x=>x/T);})();
-const leans=(a,set)=>{const T=a.reduce((x,y)=>x+y,0);if(!T)return false;for(const j of set)if(a[j]>0&&a[j]/T>=SPH_BASE[j])return true;return false;};
+/* Sphere filter: a voice or thread counts for every sphere any of its words is tagged with, so one conversation can
+   be both Family and Education. (Counting only its largest sphere left Communication and Celebration almost empty.) */
+const leans=(a,set)=>{for(const j of set)if(a[j]>0)return true;return false;};
 
 /* adjacency and lookups */
 const adj=V.map(()=>[]);P.forEach((p,e)=>{adj[p.a].push(e);adj[p.b].push(e);});

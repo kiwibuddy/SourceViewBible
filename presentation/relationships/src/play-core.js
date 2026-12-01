@@ -73,13 +73,10 @@ const defaultFactor=(total,kind)=>Math.max(1,total/TARGET[kind]);
 /* ── spheres: the speech's own counts, else its pair's, else its speaker's ── */
 let pairCache=null,pairCacheD=null;
 function pairOf(D){if(pairCacheD!==D){pairCacheD=D;pairCache=new Map();D.pairs.forEach((p,e)=>{pairCache.set(p.a+'-'+p.b,e);pairCache.set(p.b+'-'+p.a,e);});}return pairCache;}
-/* the sphere filter's test for one speech: its own sphere counts lean toward a chosen sphere at least as much as
-   the whole Bible does (matches the explorer's voice and thread test); a speech with no counts falls back to speechSphere */
-let baseCache=null,baseCacheD=null;
-function sphereBase(D){if(baseCacheD===D&&baseCache)return baseCache;const t=new Float64Array(7);
-  for(const v of D.voices)for(let j=0;j<7;j++)t[j]+=v.sph[j]||0;const T=t.reduce((a,b)=>a+b,0)||1;baseCacheD=D;return baseCache=Array.from(t,x=>x/T);}
-function leansTo(D,si,set){const s=D.spans[si],a=s.length>7&&s[7]?s[7]:null,T=a?a.reduce((x,y)=>x+y,0):0;
-  if(!T)return set.has(speechSphere(D,si));const B=sphereBase(D);for(const j of set)if(a[j]>0&&a[j]/T>=B[j])return true;return false;}
+/* the sphere filter's test for one speech: any of its words tagged with a chosen sphere (a speech can count for
+   several spheres, matching the explorer); a speech with no counts falls back to speechSphere */
+function leansTo(D,si,set){const s=D.spans[si],a=s.length>7&&s[7]?s[7]:null;
+  if(!a||!a.some(x=>x>0))return set.has(speechSphere(D,si));for(const j of set)if(a[j]>0)return true;return false;}
 function speechSphere(D,si){const s=D.spans[si];
   if(s.length>7&&s[7])return argmax(s[7]);
   const o=others(D,si);if(o.length){const e=pairOf(D).get(s[0]+'-'+o[0]);if(e!==undefined){const j=argmax(D.pairs[e].sph);if(j>=0)return j;}}
@@ -179,6 +176,6 @@ function labelsFrom(seen,now,hold,max){const out=[];
   return keep.sort((a,b)=>a.first-b.first||a.i-b.i).map(x=>({i:x.i,op:x.op}));}
 
 const API={normSet,inPlanOrder,orderLabel,playable,SPEEDS,TARGET,AFTERGLOW,NAME_HOLD,labelsFrom,createMemory,seekSpan,scopeSpans,castOf,scopeTitle,scopeKind,baseDuration,baseStarts,defaultFactor,
-  speechSphere,leansTo,sphereBase,others,caption,density,ticks,parsePlayHash,playHash};
+  speechSphere,leansTo,others,caption,density,ticks,parsePlayHash,playHash};
 if(typeof module==='object'&&module.exports)module.exports=API;else root.PLAY_CORE=API;
 })(typeof window!=='undefined'?window:globalThis);
