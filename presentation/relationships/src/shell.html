@@ -11,6 +11,7 @@
   </div>
   <div class="tb">
     <button class="tbtn" id="btn-play" title="Play the conversations (P)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg><span class="lbl">Play</span></button>
+    <button class="tbtn" id="btn-pov" title="Stand among the voices (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span class="lbl">Stand</span></button>
     <button class="tbtn" id="btn-list" title="List view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span class="lbl">List</span></button>
     <button class="tbtn" id="btn-about" title="How this was made"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg><span class="lbl">About</span></button>
     <button class="tbtn" id="btn-full" title="Full screen (F)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
@@ -66,6 +67,11 @@
   <div id="pp-selbar"><span></span><button class="btn" data-selclear>Clear</button><button class="btn pri" data-selplay>▶ Play selection</button></div>
   <footer id="pp-note"></footer>
 </section>
+<div id="pov-hud" aria-hidden="true">
+  <div class="pov-top glass"><div><small>Standing near</small><b id="pov-near">…</b></div><button class="tbtn" id="pov-info">Details</button></div>
+  <p class="pov-hint" id="pov-hint">Drag to look around · tap a voice to walk to it · scroll or pinch to step</p>
+  <div class="pov-bot"><button class="btn" id="pov-gyro" hidden>Look with phone</button><button class="btn pri" id="pov-leave">Leave ✕</button></div>
+</div>
 <div id="cinema" aria-hidden="true">
   <div id="cine-title"><h2></h2><p></p></div>
   <div id="cine-head"><small></small><b></b></div>

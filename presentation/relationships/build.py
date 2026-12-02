@@ -33,6 +33,7 @@ def main():
         script(read("src/spheres.js")),
         script(read("src/scene.js")),
         script(read("src/ui.js")),
+        script(read("src/pov.js")),
         script(read("src/play-core.js")),
         script(read("src/play-director.js")),
         script(read("src/play-fx.js")),

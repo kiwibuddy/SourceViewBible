@@ -522,6 +522,21 @@ body.cinema.idle #cine-cap{transform:translateY(88px)}
 .sphrow .b i{display:block;height:100%;border-radius:999px}
 .sphrow .v{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
 
+/* ── Stand among the voices ── */
+#pov-hud{display:none}
+body.pov #pov-hud{display:block}
+body.pov #top,body.pov #rail,body.pov #rail-toggle,body.pov #legend,body.pov #intro,body.pov #focus-chip,body.pov #panel,body.pov #sheet{display:none!important}
+.pov-top{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));transform:translateX(-50%);z-index:14;display:flex;align-items:center;gap:14px;padding:10px 12px 10px 18px;border-radius:16px;max-width:calc(100vw - 32px)}
+.pov-top small{display:block;font:700 10.5px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--ink-3)}
+.pov-top b{display:block;margin-top:2px;font:400 22px/1.1 var(--display);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:56vw}
+.pov-bot{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:14;display:flex;gap:10px}
+.pov-bot .btn{background:rgba(12,20,18,.72);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.pov-bot .btn.pri{background:var(--acc)}
+.pov-bot .btn.on{border-color:var(--acc);color:#fff}
+.pov-hint{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:14;margin:0;padding:7px 14px;border-radius:999px;background:rgba(0,0,0,.45);font:600 12.5px var(--sans);color:var(--ink-2);white-space:nowrap;max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .5s;pointer-events:none}
+.pov-hint.on{opacity:1}
+@media (max-width:600px){.pov-hint{white-space:normal;text-align:center;border-radius:14px}.pov-top b{font-size:19px}}
+
 </style>
 </head>
 <body>
@@ -538,6 +553,7 @@ body.cinema.idle #cine-cap{transform:translateY(88px)}
   </div>
   <div class="tb">
     <button class="tbtn" id="btn-play" title="Play the conversations (P)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg><span class="lbl">Play</span></button>
+    <button class="tbtn" id="btn-pov" title="Stand among the voices (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span class="lbl">Stand</span></button>
     <button class="tbtn" id="btn-list" title="List view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span class="lbl">List</span></button>
     <button class="tbtn" id="btn-about" title="How this was made"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg><span class="lbl">About</span></button>
     <button class="tbtn" id="btn-full" title="Full screen (F)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
@@ -593,6 +609,11 @@ body.cinema.idle #cine-cap{transform:translateY(88px)}
   <div id="pp-selbar"><span></span><button class="btn" data-selclear>Clear</button><button class="btn pri" data-selplay>▶ Play selection</button></div>
   <footer id="pp-note"></footer>
 </section>
+<div id="pov-hud" aria-hidden="true">
+  <div class="pov-top glass"><div><small>Standing near</small><b id="pov-near">…</b></div><button class="tbtn" id="pov-info">Details</button></div>
+  <p class="pov-hint" id="pov-hint">Drag to look around · tap a voice to walk to it · scroll or pinch to step</p>
+  <div class="pov-bot"><button class="btn" id="pov-gyro" hidden>Look with phone</button><button class="btn pri" id="pov-leave">Leave ✕</button></div>
+</div>
 <div id="cinema" aria-hidden="true">
   <div id="cine-title"><h2></h2><p></p></div>
   <div id="cine-head"><small></small><b></b></div>
@@ -758,6 +779,34 @@ const HOME_R=()=>innerWidth<900?3.6:2.75;
 let insL=0,insR=0,insB=0,insT=0,offCur=0,offYCur=0;
 R.setInsets=(l,r,b,t)=>{insL=l;insR=r;insB=b||0;insT=t||0;};
 function place(){const s=Math.sin(C.ph);camera.position.set(C.t.x+C.r*s*Math.sin(C.th),C.t.y+C.r*Math.cos(C.ph),C.t.z+C.r*s*Math.cos(C.th));camera.lookAt(C.t);}
+/* ── standing among the voices: a first-person camera at eye E, looking along (yaw, pitch), Street View style.
+   Drag looks around (the sky moves with your finger), scroll or pinch steps forward and back, and goTo(i) glides you
+   to stand just short of a voice, turning to face it. look(yaw, pitch) comes from the phone's motion sensors. ── */
+let pov=null;
+const povDir=(y,p)=>new THREE.Vector3(Math.cos(p)*Math.sin(y),Math.sin(p),Math.cos(p)*Math.cos(y));
+const POV_STAND=.07;   /* how far short of a voice you stop: close enough that their threads fill the view */
+R.pov={
+  active:()=>!!pov,
+  /* enter at eye [x,y,z] facing the point `at` (both optional: from where the camera is, facing where it looks) */
+  enter(eye,at){const e=eye?new THREE.Vector3(...eye):camera.position.clone(),a=at?new THREE.Vector3(...at):C.t.clone(),d=a.clone().sub(e).normalize();
+    const cd=C.t.clone().sub(camera.position).normalize();
+    C.r=T.r=.4;   /* labels and detail behave as when zoomed right in */
+    pov={e:camera.position.clone(),E:e,y:Math.atan2(cd.x,cd.z),p:Math.asin(Math.max(-1,Math.min(1,cd.y))),Y:Math.atan2(d.x,d.z),P:Math.asin(Math.max(-1,Math.min(1,d.y))),dy:0,dp:0,gyro:null};
+    camSoft=false;lastInteract=performance.now();},
+  leave(){if(!pov)return;/* hand the orbit camera the spot you were looking at, so leaving glides out instead of jumping */
+    const d=povDir(pov.y,pov.p);C.t.copy(pov.e).addScaledVector(d,.3);T.t.set(0,0,0);C.r=.3;T.r=HOME_R();
+    C.th=T.th=Math.atan2(-d.x,-d.z);C.ph=T.ph=Math.acos(Math.max(-1,Math.min(1,-d.y)));pov=null;lastInteract=performance.now();},
+  goTo(i){if(!pov)return;const v=new THREE.Vector3(pos[i*3],pos[i*3+1],pos[i*3+2]),from=pov.E.clone(),d=v.clone().sub(from);const len=d.length();
+    if(len<1e-6)return;d.normalize();pov.E=v.clone().addScaledVector(d,-Math.min(POV_STAND,len*.5));
+    if(!pov.gyro){pov.Y=Math.atan2(d.x,d.z);pov.P=Math.asin(Math.max(-1,Math.min(1,d.y)));}lastInteract=performance.now();},
+  step(f){if(!pov)return;pov.E.addScaledVector(povDir(pov.y,pov.p),f);},
+  nudge(dy,dp){if(!pov)return;if(pov.gyro){pov.dy+=dy;pov.dp+=dp;}else{pov.Y+=dy;pov.P=Math.max(-1.45,Math.min(1.45,pov.P+dp));}},
+  /* the voice nearest to where you stand */
+  nearest(){if(!pov)return -1;let b=-1,bd=1e9;for(let i=0;i<N;i++){if(alpha[i]<.3)continue;const d=pov.e.distanceTo(tmp.set(pos[i*3],pos[i*3+1],pos[i*3+2]));if(d<bd){bd=d;b=i;}}return b;},
+  /* absolute heading from the motion sensors; dragging still adds on top */
+  look(yaw,pitch){if(!pov)return;pov.gyro={y:yaw,p:pitch};},
+  gyroOff(){if(pov){pov.Y=pov.y;pov.P=pov.p;pov.dy=pov.dp=0;pov.gyro=null;}},
+  state:()=>pov&&{eye:[pov.e.x,pov.e.y,pov.e.z],to:[pov.E.x,pov.E.y,pov.E.z],yaw:pov.y,pitch:pov.p}};
 R.flyTo=(i,r)=>{camSoft=false;T.t.set(pos[i*3],pos[i*3+1],pos[i*3+2]);T.r=r||1.2;lastInteract=performance.now();};
 R.home=()=>{camSoft=false;T.t.set(0,0,0);T.r=HOME_R();lastInteract=performance.now();};
 R.HOME_R=HOME_R;
@@ -771,7 +820,8 @@ canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);
 canvas.addEventListener('pointermove',e=>{mouse={x:e.clientX,y:e.clientY};const p=ptrs.get(e.pointerId);if(!p)return;
   const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
   if(downAt&&Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y)>5){dragged=true;canvas.classList.add('dragging');}
-  if(ptrs.size===2){const a=[...ptrs.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinch0)zoomAt(pinch0/d,(a[0].x+a[1].x)/2,(a[0].y+a[1].y)/2);pinch0=d;}
+  if(ptrs.size===2){const a=[...ptrs.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinch0){if(pov)R.pov.step((d-pinch0)*.0012);else zoomAt(pinch0/d,(a[0].x+a[1].x)/2,(a[0].y+a[1].y)/2);}pinch0=d;}
+  else if(dragged&&pov){const k=.0045*(camera.fov/42);if(pov.gyro){pov.dy+=dx*k;pov.dp+=dy*k;}else{pov.Y+=dx*k;pov.P=Math.max(-1.45,Math.min(1.45,pov.P+dy*k));}}
   else if(dragged){T.th-=dx*.0055;T.ph=Math.min(2.9,Math.max(.25,T.ph-dy*.0045));}
   if(dragged||ptrs.size===2)manual();
   lastInteract=performance.now();});
@@ -786,7 +836,7 @@ function zoomAt(f,x,y){const r1=Math.min(8,Math.max(.35,T.r*f)),g=1-r1/T.r;
     const hit=camera.position.clone().addScaledVector(ray,C.r);T.t.addScaledVector(hit.sub(T.t),g);}
   else if(g<0&&r1>2.2)T.t.multiplyScalar(Math.max(0,1+g*1.6));
   T.r=r1;lastInteract=performance.now();}
-canvas.addEventListener('wheel',e=>{e.preventDefault();manual();zoomAt(Math.exp(e.deltaY*.0011),e.clientX,e.clientY);},{passive:false});
+canvas.addEventListener('wheel',e=>{e.preventDefault();if(pov){R.pov.step(-e.deltaY*.0008);return;}manual();zoomAt(Math.exp(e.deltaY*.0011),e.clientX,e.clientY);},{passive:false});
 R.zoomAt=zoomAt;R.cam=()=>({r:+C.r.toFixed(3),target:+T.r.toFixed(3),t:[C.t.x,C.t.y,C.t.z].map(x=>+x.toFixed(2))});
 
 /* screen-space picking: nearest visible star, else nearest visible thread */
@@ -876,12 +926,18 @@ R.getLabelsFn=()=>labelFn;
 let t0=performance.now(),last=t0,frame=0,raf=0;
 function tick(now){raf=requestAnimationFrame(tick);const dt=Math.min(.05,(now-last)/1000);last=now;frame++;
   U.uT.value=(now-t0)/1000;U.uE.value=Math.min(1,Math.max(0,(U.uT.value-1.4)/1.6));U.uO.value=Math.min(1,Math.max(0,(U.uT.value-2.8)/.8))*.85;
-  if(drift)T.th+=dt*drift;else if(now-lastInteract>7000&&R.focus<0&&!ptrs.size)T.th+=dt*.035;
+  if(pov){}else if(drift)T.th+=dt*drift;else if(now-lastInteract>7000&&R.focus<0&&!ptrs.size)T.th+=dt*.035;
   if(frameFn)frameFn(dt,now/1000);
   /* pulling out eases more slowly than pushing in, so a zoom out feels like taking a breath */
   /* camFast: Play needs to catch up with an exchange that left the screen, so no slow breath out */
   const k=1-Math.pow(.0015,dt),kr=camSoft&&T.r>C.r?1-Math.pow(camFast?.004:.05,dt):k;U.uLod.value+=(lodT-U.uLod.value)*Math.min(1,dt*3);/* in Play the camera turns slowly (about 2 s), so a new angle never whips */
-  const kth=camSoft?1-Math.pow(.12,dt):k;C.th+=(T.th-C.th)*kth;C.ph+=(T.ph-C.ph)*kth;C.r+=(T.r-C.r)*kr;C.t.lerp(T.t,camSoft?kr:k);place();
+  const kth=camSoft?1-Math.pow(.12,dt):k;C.th+=(T.th-C.th)*kth;C.ph+=(T.ph-C.ph)*kth;C.r+=(T.r-C.r)*kr;C.t.lerp(T.t,camSoft?kr:k);
+  if(pov){/* glide to the new spot over about a second and a half; turn a little faster */
+    pov.e.lerp(pov.E,1-Math.pow(.04,dt));
+    const Y=pov.gyro?pov.gyro.y+pov.dy:pov.Y,P=Math.max(-1.45,Math.min(1.45,pov.gyro?pov.gyro.p+pov.dp:pov.P)),kl=1-Math.pow(pov.gyro?.0005:.006,dt);
+    let dY=Y-pov.y;dY-=Math.round(dY/(2*Math.PI))*2*Math.PI;pov.y+=dY*kl;pov.p+=(P-pov.p)*kl;
+    camera.position.copy(pov.e);camera.lookAt(tmp.copy(pov.e).add(povDir(pov.y,pov.p)));}
+  else place();
   const offT=innerWidth<900?0:((insL+(innerWidth-insR))/2-innerWidth/2),offYT=insB?((insT+(innerHeight-insB))/2-innerHeight/2):0;
   if(Math.abs(offT-offCur)>.3||Math.abs(offYT-offYCur)>.3){offCur+=(offT-offCur)*k;offYCur+=(offYT-offYCur)*k;camera.setViewOffset(innerWidth,innerHeight,-offCur,-offYCur,innerWidth,innerHeight);}
   const ka=Math.min(1,dt*6);let ch=false;
@@ -1140,7 +1196,8 @@ if(S.onHover)S.onHover((h,m)=>{if(!h||!m){tip.classList.remove('on');return;}
     tip.innerHTML=`<b style="color:${RC[v.r]}">${esc(v.n)}</b>${R1[v.r]} · ${v.w?fmt(v.w)+' words':'spoken to '+v.heard+' times'}${top!==undefined?`<br><em>Most with ${esc(V[other(top,h.i)].n)} (${pw(top)})</em>`:''}`;}
   else{const p=P[h.i],j=window.SPHERES_LOGIC.main(D,p.sph),pw=p.wab+p.wba;tip.innerHTML=`<b>${esc(V[p.a].n)} ⇄ ${esc(V[p.b].n)}</b>${p.ab+p.ba} speeches · ${fmt(pw)} words${j>=0?`<br><em>Most tagged: ${SPHN[j].toLowerCase()} (${Math.round(100*Math.min(1,p.sph[j]/Math.max(1,pw)))}% of words)</em>`:''}`;}
   const x=Math.min(innerWidth-300,m.x+16),y=Math.min(innerHeight-90,m.y+16);tip.style.transform=`translate(${x}px,${y}px)`;tip.classList.add('on');});
-if(S.onClick)S.onClick(h=>{if(!h){if(mobile()&&panel.classList.contains('open'))closePanel();return;}if(h.t==='v')openVoice(h.i);else openPair(h.i);});
+const clickFn=h=>{if(!h){if(mobile()&&panel.classList.contains('open'))closePanel();return;}if(h.t==='v')openVoice(h.i);else openPair(h.i);};
+if(S.onClick)S.onClick(clickFn);
 
 /* ── panel helpers ── */
 const panel=$('#panel'),pb=$('#pbody');
@@ -1358,7 +1415,7 @@ function openVoice(i,fly=true){const v=V[i],c=RC[v.r];openState={t:'v',i};focus(
   const html=`<div class="p-kicker" style="--c:${c}"><i></i>${R1[v.r]}${v.rank?` · #${v.rank} by words`:''}</div>
     <h2 class="p-name${v.n.length>22?' sm':''}">${esc(v.n)}</h2><div class="tags">${tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>${booksHTML}
     ${statHTML([[v.w,'words spoken'],[v.sp,'speeches'],[v.heard,'times spoken to'],[adj[i].length,'conversation partners']])}
-    ${window.REL_PLAY&&REL_PLAY.canPlay({t:'voice',v:i})?`<div class="playrow"><button class="btn play-link" data-play="voice:${i}">▶ Play their conversations</button></div>`:''}
+    <div class="playrow">${window.REL_PLAY&&REL_PLAY.canPlay({t:'voice',v:i})?`<button class="btn play-link" data-play="voice:${i}">▶ Play their conversations</button>`:''}<button class="btn" data-stand="${i}">Stand beside them</button></div>
     ${WD?wordSectionVoice(i):''}
     ${v.ins.length?`<div class="ins${WD?' sec':''}" style="--c:${c}">${v.ins.map(t=>`<div class="in">${esc(t)}</div>`).join('')}</div>`:''}
     ${top.length?`<div class="sec"><h5>Who they spoke with <em>speeches out → ← in</em></h5><div class="two"><div>${egoSVG(i,top)}</div><div class="plist">${plist}</div></div></div>`:''}
@@ -1455,7 +1512,7 @@ $('#btn-full').onclick=()=>{if(document.fullscreenElement)document.exitFullscree
 function showCast(mask){const nt=new Float32Array(V.length),et=new Float32Array(P.length),pulse=[];
   V.forEach((v,i)=>{nt[i]=mask[i]?1:.03;});P.forEach((p,e)=>{if(mask[p.a]&&mask[p.b]){et[e]=1;pulse.push(e);}});
   if(S.setNodeTargets){S.setFocus(-1);S.setNodeTargets(nt);S.setEdgeTargets(et);S.setPulseEdges(pulse.sort((a,b)=>pw(b)-pw(a)));}}
-window.REL_UI={filterQuery,get st(){return st;},okV,okE,apply,closePanel,showCast,writeHash,readHash,bookScope};
+window.REL_UI={filterQuery,get st(){return st;},okV,okE,apply,closePanel,showCast,writeHash,readHash,bookScope,openVoice,get onClick(){return clickFn;}};
 
 /* ── start ── */
 $('#intro-sub').textContent=`${fmt(M.speakers)} speakers · ${fmt(M.pairs)} relationships · ${fmt(M.speeches)} speeches`;
@@ -1466,6 +1523,75 @@ setTimeout(()=>{if(q.get('v')&&byId.has(q.get('v')))openVoice(byId.get(q.get('v'
   else if(q.get('f')&&byId.has(q.get('f'))&&!q.get('w'))focus(byId.get(q.get('f')));},q.toString()?2600:0);
 if(q.get('w'))setTimeout(()=>enterWord(q.get('w').split(','),!q.get('v')&&!q.get('p'),q.get('wb')||undefined),q.get('v')||q.get('p')?1200:2400);
 if(S.failed){document.body.insertAdjacentHTML('beforeend','<div class="glass" style="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:20px 24px;border-radius:16px;z-index:30;max-width:420px;font:600 14px/1.5 Manrope,sans-serif">This browser can\'t show the 3D view. Use the List button to explore every voice.</div>');}
+})();
+
+</script>
+<script>
+/* SourceView Relationships · Stand among the voices (explorer)
+   A Street View–style first-person view: you stand inside the constellation with the voices all around you.
+   Drag (or tilt the phone) to look around, tap a voice to walk over and stand beside it, scroll or pinch to step
+   forward and back. The camera lives in scene.js (R.pov); this file is the way in, the guide on screen and the
+   phone's motion sensors. */
+(function(){
+'use strict';
+const R=window.REL_SCENE,D=window.REL_DATA,V=D.voices,UI=window.REL_UI,$=s=>document.querySelector(s),body=document.body;
+const hud=$('#pov-hud'),gyroBtn=$('#pov-gyro');let near=-1,nearT=0,hintT=0;
+const isTouch=matchMedia('(pointer:coarse)').matches;
+if(isTouch&&'DeviceOrientationEvent' in window)gyroBtn.hidden=false;
+
+/* where to stand when you come in from the header: at the middle of the map, facing God (the busiest voice) */
+function centre(){const c=[0,0,0];V.forEach(v=>{for(let a=0;a<3;a++)c[a]+=v.p[a]/V.length;});return c;}
+const godI=V.reduce((b,v,i)=>v.r==='god'&&v.w>(b<0?-1:V[b].w)?i:b,-1);
+
+function enter(at){if(R.pov.active())return;
+  if(window.REL_PLAY&&REL_PLAY.active&&REL_PLAY.active())return;
+  if(UI.closePanel)UI.closePanel();
+  body.classList.add('pov');hud.setAttribute('aria-hidden','false');
+  if(at>=0){const v=V[at].p,c=centre(),d=[0,1,2].map(a=>v[a]-c[a]),len=Math.hypot(...d)||1;
+    /* stand just outside the voice, on the side facing the middle of the map, looking at them */
+    R.pov.enter(v.map((x,a)=>x-d[a]/len*.07),v);}
+  else{const c=centre();R.pov.enter(c,godI>=0?V[godI].p:null);}
+  hint('Drag to look around · tap a voice to walk to it · scroll or pinch to step');
+  if(R.labelsFor)R.labelsFor(null);}
+function leave(){if(!R.pov.active())return;gyroStop();R.pov.leave();body.classList.remove('pov');hud.setAttribute('aria-hidden','true');}
+function hint(t){const h=$('#pov-hint');h.textContent=t;h.classList.add('on');clearTimeout(hintT);hintT=setTimeout(()=>h.classList.remove('on'),6000);}
+
+/* tapping a voice walks you to it; tapping a thread opens it as usual */
+const click=UI.onClick;
+R.onClick(h=>{if(!R.pov.active()){if(click)click(h);return;}if(!h)return;if(h.t==='v'){R.pov.goTo(h.i);near=h.i;show();}else if(click)click(h);});
+
+function show(){$('#pov-near').textContent=near>=0?V[near].n:'…';}
+setInterval(()=>{if(!R.pov.active())return;const n=R.pov.nearest();if(n!==near){near=n;show();}},400);
+
+$('#btn-pov').onclick=()=>R.pov.active()?leave():enter(-1);
+$('#pov-leave').onclick=leave;
+$('#pov-info').onclick=()=>{if(near<0)return;const i=near;leave();setTimeout(()=>UI.openVoice(i),50);};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-stand]');if(b)enter(+b.dataset.stand);});
+document.addEventListener('keydown',e=>{
+  if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||e.metaKey||e.ctrlKey)return;
+  if(!R.pov.active()){if((e.key==='v'||e.key==='V')&&!(window.REL_PLAY&&REL_PLAY.active&&REL_PLAY.active())){e.preventDefault();enter(-1);}return;}
+  const k=e.key;
+  if(k==='Escape'||k==='v'||k==='V'){e.preventDefault();e.stopImmediatePropagation();leave();}
+  else if(k==='ArrowLeft'){e.preventDefault();R.pov.nudge(.18,0);}
+  else if(k==='ArrowRight'){e.preventDefault();R.pov.nudge(-.18,0);}
+  else if(k==='ArrowUp'||k==='w'||k==='W'){e.preventDefault();R.pov.step(.06);}
+  else if(k==='ArrowDown'||k==='s'||k==='S'){e.preventDefault();R.pov.step(-.06);}},true);
+(window.PLAY_HOOKS=window.PLAY_HOOKS||[]).push({start:()=>leave()});
+
+/* ── the phone's motion sensors: look around by turning the phone. iPhones ask permission once, on a tap. ── */
+const THREE=window.THREE;let gyroOn=false,yaw0=null;
+const q=new THREE.Quaternion(),e3=new THREE.Euler(),q1=new THREE.Quaternion(-Math.sqrt(.5),0,0,Math.sqrt(.5)),z=new THREE.Vector3(0,0,1),q0=new THREE.Quaternion(),f=new THREE.Vector3();
+function orient(ev){if(!gyroOn||ev.alpha==null||!R.pov.active())return;const D2R=Math.PI/180,so=((screen.orientation&&screen.orientation.angle)||window.orientation||0)*D2R;
+  e3.set(ev.beta*D2R,ev.alpha*D2R,-ev.gamma*D2R,'YXZ');q.setFromEuler(e3);q.multiply(q1);q.multiply(q0.setFromAxisAngle(z,-so));
+  f.set(0,0,-1).applyQuaternion(q);const y=Math.atan2(f.x,f.z),p=Math.asin(Math.max(-1,Math.min(1,f.y)));
+  /* the compass heading is arbitrary here: keep the view you had when you switched it on */
+  if(yaw0===null){const s=R.pov.state();yaw0=(s?s.yaw:0)-y;}
+  R.pov.look(y+yaw0,p);}
+async function gyroStart(){try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted'){hint('Motion access was declined. Drag to look around instead.');return;}}
+  gyroOn=true;yaw0=null;addEventListener('deviceorientation',orient);gyroBtn.textContent='Stop looking with phone';gyroBtn.classList.add('on');hint('Turn your phone to look around · drag to adjust');}catch(e){hint('Motion sensors aren’t available here. Drag to look around.');}}
+function gyroStop(){if(!gyroOn)return;gyroOn=false;removeEventListener('deviceorientation',orient);R.pov.gyroOff();gyroBtn.textContent='Look with phone';gyroBtn.classList.remove('on');}
+gyroBtn.onclick=()=>gyroOn?gyroStop():gyroStart();
+window.REL_POV={enter,leave,active:()=>R.pov.active()};
 })();
 
 </script>

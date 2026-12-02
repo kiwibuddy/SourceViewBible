@@ -233,7 +233,8 @@ if(S.onHover)S.onHover((h,m)=>{if(!h||!m){tip.classList.remove('on');return;}
     tip.innerHTML=`<b style="color:${RC[v.r]}">${esc(v.n)}</b>${R1[v.r]} · ${v.w?fmt(v.w)+' words':'spoken to '+v.heard+' times'}${top!==undefined?`<br><em>Most with ${esc(V[other(top,h.i)].n)} (${pw(top)})</em>`:''}`;}
   else{const p=P[h.i],j=window.SPHERES_LOGIC.main(D,p.sph),pw=p.wab+p.wba;tip.innerHTML=`<b>${esc(V[p.a].n)} ⇄ ${esc(V[p.b].n)}</b>${p.ab+p.ba} speeches · ${fmt(pw)} words${j>=0?`<br><em>Most tagged: ${SPHN[j].toLowerCase()} (${Math.round(100*Math.min(1,p.sph[j]/Math.max(1,pw)))}% of words)</em>`:''}`;}
   const x=Math.min(innerWidth-300,m.x+16),y=Math.min(innerHeight-90,m.y+16);tip.style.transform=`translate(${x}px,${y}px)`;tip.classList.add('on');});
-if(S.onClick)S.onClick(h=>{if(!h){if(mobile()&&panel.classList.contains('open'))closePanel();return;}if(h.t==='v')openVoice(h.i);else openPair(h.i);});
+const clickFn=h=>{if(!h){if(mobile()&&panel.classList.contains('open'))closePanel();return;}if(h.t==='v')openVoice(h.i);else openPair(h.i);};
+if(S.onClick)S.onClick(clickFn);
 
 /* ── panel helpers ── */
 const panel=$('#panel'),pb=$('#pbody');
@@ -451,7 +452,7 @@ function openVoice(i,fly=true){const v=V[i],c=RC[v.r];openState={t:'v',i};focus(
   const html=`<div class="p-kicker" style="--c:${c}"><i></i>${R1[v.r]}${v.rank?` · #${v.rank} by words`:''}</div>
     <h2 class="p-name${v.n.length>22?' sm':''}">${esc(v.n)}</h2><div class="tags">${tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>${booksHTML}
     ${statHTML([[v.w,'words spoken'],[v.sp,'speeches'],[v.heard,'times spoken to'],[adj[i].length,'conversation partners']])}
-    ${window.REL_PLAY&&REL_PLAY.canPlay({t:'voice',v:i})?`<div class="playrow"><button class="btn play-link" data-play="voice:${i}">▶ Play their conversations</button></div>`:''}
+    <div class="playrow">${window.REL_PLAY&&REL_PLAY.canPlay({t:'voice',v:i})?`<button class="btn play-link" data-play="voice:${i}">▶ Play their conversations</button>`:''}<button class="btn" data-stand="${i}">Stand beside them</button></div>
     ${WD?wordSectionVoice(i):''}
     ${v.ins.length?`<div class="ins${WD?' sec':''}" style="--c:${c}">${v.ins.map(t=>`<div class="in">${esc(t)}</div>`).join('')}</div>`:''}
     ${top.length?`<div class="sec"><h5>Who they spoke with <em>speeches out → ← in</em></h5><div class="two"><div>${egoSVG(i,top)}</div><div class="plist">${plist}</div></div></div>`:''}
@@ -548,7 +549,7 @@ $('#btn-full').onclick=()=>{if(document.fullscreenElement)document.exitFullscree
 function showCast(mask){const nt=new Float32Array(V.length),et=new Float32Array(P.length),pulse=[];
   V.forEach((v,i)=>{nt[i]=mask[i]?1:.03;});P.forEach((p,e)=>{if(mask[p.a]&&mask[p.b]){et[e]=1;pulse.push(e);}});
   if(S.setNodeTargets){S.setFocus(-1);S.setNodeTargets(nt);S.setEdgeTargets(et);S.setPulseEdges(pulse.sort((a,b)=>pw(b)-pw(a)));}}
-window.REL_UI={filterQuery,get st(){return st;},okV,okE,apply,closePanel,showCast,writeHash,readHash,bookScope};
+window.REL_UI={filterQuery,get st(){return st;},okV,okE,apply,closePanel,showCast,writeHash,readHash,bookScope,openVoice,get onClick(){return clickFn;}};
 
 /* ── start ── */
 $('#intro-sub').textContent=`${fmt(M.speakers)} speakers · ${fmt(M.pairs)} relationships · ${fmt(M.speeches)} speeches`;

@@ -96,6 +96,34 @@ const HOME_R=()=>innerWidth<900?3.6:2.75;
 let insL=0,insR=0,insB=0,insT=0,offCur=0,offYCur=0;
 R.setInsets=(l,r,b,t)=>{insL=l;insR=r;insB=b||0;insT=t||0;};
 function place(){const s=Math.sin(C.ph);camera.position.set(C.t.x+C.r*s*Math.sin(C.th),C.t.y+C.r*Math.cos(C.ph),C.t.z+C.r*s*Math.cos(C.th));camera.lookAt(C.t);}
+/* ── standing among the voices: a first-person camera at eye E, looking along (yaw, pitch), Street View style.
+   Drag looks around (the sky moves with your finger), scroll or pinch steps forward and back, and goTo(i) glides you
+   to stand just short of a voice, turning to face it. look(yaw, pitch) comes from the phone's motion sensors. ── */
+let pov=null;
+const povDir=(y,p)=>new THREE.Vector3(Math.cos(p)*Math.sin(y),Math.sin(p),Math.cos(p)*Math.cos(y));
+const POV_STAND=.07;   /* how far short of a voice you stop: close enough that their threads fill the view */
+R.pov={
+  active:()=>!!pov,
+  /* enter at eye [x,y,z] facing the point `at` (both optional: from where the camera is, facing where it looks) */
+  enter(eye,at){const e=eye?new THREE.Vector3(...eye):camera.position.clone(),a=at?new THREE.Vector3(...at):C.t.clone(),d=a.clone().sub(e).normalize();
+    const cd=C.t.clone().sub(camera.position).normalize();
+    C.r=T.r=.4;   /* labels and detail behave as when zoomed right in */
+    pov={e:camera.position.clone(),E:e,y:Math.atan2(cd.x,cd.z),p:Math.asin(Math.max(-1,Math.min(1,cd.y))),Y:Math.atan2(d.x,d.z),P:Math.asin(Math.max(-1,Math.min(1,d.y))),dy:0,dp:0,gyro:null};
+    camSoft=false;lastInteract=performance.now();},
+  leave(){if(!pov)return;/* hand the orbit camera the spot you were looking at, so leaving glides out instead of jumping */
+    const d=povDir(pov.y,pov.p);C.t.copy(pov.e).addScaledVector(d,.3);T.t.set(0,0,0);C.r=.3;T.r=HOME_R();
+    C.th=T.th=Math.atan2(-d.x,-d.z);C.ph=T.ph=Math.acos(Math.max(-1,Math.min(1,-d.y)));pov=null;lastInteract=performance.now();},
+  goTo(i){if(!pov)return;const v=new THREE.Vector3(pos[i*3],pos[i*3+1],pos[i*3+2]),from=pov.E.clone(),d=v.clone().sub(from);const len=d.length();
+    if(len<1e-6)return;d.normalize();pov.E=v.clone().addScaledVector(d,-Math.min(POV_STAND,len*.5));
+    if(!pov.gyro){pov.Y=Math.atan2(d.x,d.z);pov.P=Math.asin(Math.max(-1,Math.min(1,d.y)));}lastInteract=performance.now();},
+  step(f){if(!pov)return;pov.E.addScaledVector(povDir(pov.y,pov.p),f);},
+  nudge(dy,dp){if(!pov)return;if(pov.gyro){pov.dy+=dy;pov.dp+=dp;}else{pov.Y+=dy;pov.P=Math.max(-1.45,Math.min(1.45,pov.P+dp));}},
+  /* the voice nearest to where you stand */
+  nearest(){if(!pov)return -1;let b=-1,bd=1e9;for(let i=0;i<N;i++){if(alpha[i]<.3)continue;const d=pov.e.distanceTo(tmp.set(pos[i*3],pos[i*3+1],pos[i*3+2]));if(d<bd){bd=d;b=i;}}return b;},
+  /* absolute heading from the motion sensors; dragging still adds on top */
+  look(yaw,pitch){if(!pov)return;pov.gyro={y:yaw,p:pitch};},
+  gyroOff(){if(pov){pov.Y=pov.y;pov.P=pov.p;pov.dy=pov.dp=0;pov.gyro=null;}},
+  state:()=>pov&&{eye:[pov.e.x,pov.e.y,pov.e.z],to:[pov.E.x,pov.E.y,pov.E.z],yaw:pov.y,pitch:pov.p}};
 R.flyTo=(i,r)=>{camSoft=false;T.t.set(pos[i*3],pos[i*3+1],pos[i*3+2]);T.r=r||1.2;lastInteract=performance.now();};
 R.home=()=>{camSoft=false;T.t.set(0,0,0);T.r=HOME_R();lastInteract=performance.now();};
 R.HOME_R=HOME_R;
@@ -109,7 +137,8 @@ canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);
 canvas.addEventListener('pointermove',e=>{mouse={x:e.clientX,y:e.clientY};const p=ptrs.get(e.pointerId);if(!p)return;
   const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
   if(downAt&&Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y)>5){dragged=true;canvas.classList.add('dragging');}
-  if(ptrs.size===2){const a=[...ptrs.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinch0)zoomAt(pinch0/d,(a[0].x+a[1].x)/2,(a[0].y+a[1].y)/2);pinch0=d;}
+  if(ptrs.size===2){const a=[...ptrs.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinch0){if(pov)R.pov.step((d-pinch0)*.0012);else zoomAt(pinch0/d,(a[0].x+a[1].x)/2,(a[0].y+a[1].y)/2);}pinch0=d;}
+  else if(dragged&&pov){const k=.0045*(camera.fov/42);if(pov.gyro){pov.dy+=dx*k;pov.dp+=dy*k;}else{pov.Y+=dx*k;pov.P=Math.max(-1.45,Math.min(1.45,pov.P+dy*k));}}
   else if(dragged){T.th-=dx*.0055;T.ph=Math.min(2.9,Math.max(.25,T.ph-dy*.0045));}
   if(dragged||ptrs.size===2)manual();
   lastInteract=performance.now();});
@@ -124,7 +153,7 @@ function zoomAt(f,x,y){const r1=Math.min(8,Math.max(.35,T.r*f)),g=1-r1/T.r;
     const hit=camera.position.clone().addScaledVector(ray,C.r);T.t.addScaledVector(hit.sub(T.t),g);}
   else if(g<0&&r1>2.2)T.t.multiplyScalar(Math.max(0,1+g*1.6));
   T.r=r1;lastInteract=performance.now();}
-canvas.addEventListener('wheel',e=>{e.preventDefault();manual();zoomAt(Math.exp(e.deltaY*.0011),e.clientX,e.clientY);},{passive:false});
+canvas.addEventListener('wheel',e=>{e.preventDefault();if(pov){R.pov.step(-e.deltaY*.0008);return;}manual();zoomAt(Math.exp(e.deltaY*.0011),e.clientX,e.clientY);},{passive:false});
 R.zoomAt=zoomAt;R.cam=()=>({r:+C.r.toFixed(3),target:+T.r.toFixed(3),t:[C.t.x,C.t.y,C.t.z].map(x=>+x.toFixed(2))});
 
 /* screen-space picking: nearest visible star, else nearest visible thread */
@@ -214,12 +243,18 @@ R.getLabelsFn=()=>labelFn;
 let t0=performance.now(),last=t0,frame=0,raf=0;
 function tick(now){raf=requestAnimationFrame(tick);const dt=Math.min(.05,(now-last)/1000);last=now;frame++;
   U.uT.value=(now-t0)/1000;U.uE.value=Math.min(1,Math.max(0,(U.uT.value-1.4)/1.6));U.uO.value=Math.min(1,Math.max(0,(U.uT.value-2.8)/.8))*.85;
-  if(drift)T.th+=dt*drift;else if(now-lastInteract>7000&&R.focus<0&&!ptrs.size)T.th+=dt*.035;
+  if(pov){}else if(drift)T.th+=dt*drift;else if(now-lastInteract>7000&&R.focus<0&&!ptrs.size)T.th+=dt*.035;
   if(frameFn)frameFn(dt,now/1000);
   /* pulling out eases more slowly than pushing in, so a zoom out feels like taking a breath */
   /* camFast: Play needs to catch up with an exchange that left the screen, so no slow breath out */
   const k=1-Math.pow(.0015,dt),kr=camSoft&&T.r>C.r?1-Math.pow(camFast?.004:.05,dt):k;U.uLod.value+=(lodT-U.uLod.value)*Math.min(1,dt*3);/* in Play the camera turns slowly (about 2 s), so a new angle never whips */
-  const kth=camSoft?1-Math.pow(.12,dt):k;C.th+=(T.th-C.th)*kth;C.ph+=(T.ph-C.ph)*kth;C.r+=(T.r-C.r)*kr;C.t.lerp(T.t,camSoft?kr:k);place();
+  const kth=camSoft?1-Math.pow(.12,dt):k;C.th+=(T.th-C.th)*kth;C.ph+=(T.ph-C.ph)*kth;C.r+=(T.r-C.r)*kr;C.t.lerp(T.t,camSoft?kr:k);
+  if(pov){/* glide to the new spot over about a second and a half; turn a little faster */
+    pov.e.lerp(pov.E,1-Math.pow(.04,dt));
+    const Y=pov.gyro?pov.gyro.y+pov.dy:pov.Y,P=Math.max(-1.45,Math.min(1.45,pov.gyro?pov.gyro.p+pov.dp:pov.P)),kl=1-Math.pow(pov.gyro?.0005:.006,dt);
+    let dY=Y-pov.y;dY-=Math.round(dY/(2*Math.PI))*2*Math.PI;pov.y+=dY*kl;pov.p+=(P-pov.p)*kl;
+    camera.position.copy(pov.e);camera.lookAt(tmp.copy(pov.e).add(povDir(pov.y,pov.p)));}
+  else place();
   const offT=innerWidth<900?0:((insL+(innerWidth-insR))/2-innerWidth/2),offYT=insB?((insT+(innerHeight-insB))/2-innerHeight/2):0;
   if(Math.abs(offT-offCur)>.3||Math.abs(offYT-offYCur)>.3){offCur+=(offT-offCur)*k;offYCur+=(offYT-offYCur)*k;camera.setViewOffset(innerWidth,innerHeight,-offCur,-offYCur,innerWidth,innerHeight);}
   const ka=Math.min(1,dt*6);let ch=false;
