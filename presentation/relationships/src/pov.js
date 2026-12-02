@@ -18,18 +18,16 @@ function enter(at){if(R.pov.active())return;
   if(window.REL_PLAY&&REL_PLAY.active&&REL_PLAY.active())return;
   if(UI.closePanel)UI.closePanel();
   body.classList.add('pov');hud.setAttribute('aria-hidden','false');
-  if(at>=0){const v=V[at].p,c=centre(),d=[0,1,2].map(a=>v[a]-c[a]),len=Math.hypot(...d)||1;
-    /* stand just outside the voice, on the side facing the middle of the map, looking at them */
-    R.pov.enter(v.map((x,a)=>x-d[a]/len*.07),v);}
-  else{const c=centre();R.pov.enter(c,godI>=0?V[godI].p:null);}
-  hint('Drag to look around · tap a voice to walk to it · scroll or pinch to step');
+  /* you stand at the middle of the map; every voice moves out onto the sky around you */
+  const c=centre();R.pov.enter(c,(at>=0?V[at]:godI>=0?V[godI]:V[0]).p,{shell:true});
+  hint('Drag to look around · tap a voice to face it · scroll or pinch to zoom');
   if(R.labelsFor)R.labelsFor(null);}
 function leave(){if(!R.pov.active())return;gyroStop();R.pov.leave();body.classList.remove('pov');hud.setAttribute('aria-hidden','true');}
 function hint(t){const h=$('#pov-hint');h.textContent=t;h.classList.add('on');clearTimeout(hintT);hintT=setTimeout(()=>h.classList.remove('on'),6000);}
 
 /* tapping a voice walks you to it; tapping a thread opens it as usual */
 const click=UI.onClick;
-R.onClick(h=>{if(!R.pov.active()){if(click)click(h);return;}if(!h)return;if(h.t==='v'){R.pov.goTo(h.i);near=h.i;show();}else if(click)click(h);});
+R.onClick(h=>{if(!R.pov.active()){if(click)click(h);return;}if(!h)return;if(h.t==='v'){R.pov.goTo(h.i);near=h.i;show();}});
 
 function show(){$('#pov-near').textContent=near>=0?V[near].n:'…';}
 setInterval(()=>{if(!R.pov.active())return;const n=R.pov.nearest();if(n!==near){near=n;show();}},400);
@@ -45,8 +43,10 @@ document.addEventListener('keydown',e=>{
   if(k==='Escape'||k==='v'||k==='V'){e.preventDefault();e.stopImmediatePropagation();leave();}
   else if(k==='ArrowLeft'){e.preventDefault();R.pov.nudge(.18,0);}
   else if(k==='ArrowRight'){e.preventDefault();R.pov.nudge(-.18,0);}
-  else if(k==='ArrowUp'||k==='w'||k==='W'){e.preventDefault();R.pov.step(.06);}
-  else if(k==='ArrowDown'||k==='s'||k==='S'){e.preventDefault();R.pov.step(-.06);}},true);
+  else if(k==='ArrowUp'){e.preventDefault();R.pov.nudge(0,.12);}
+  else if(k==='ArrowDown'){e.preventDefault();R.pov.nudge(0,-.12);}
+  else if(k==='+'||k==='='){e.preventDefault();R.pov.step(.06);}
+  else if(k==='-'){e.preventDefault();R.pov.step(-.06);}},true);
 (window.PLAY_HOOKS=window.PLAY_HOOKS||[]).push({start:()=>leave()});
 
 /* ── the phone's motion sensors: look around by turning the phone. iPhones ask permission once, on a tap. ── */

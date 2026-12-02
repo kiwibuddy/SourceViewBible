@@ -610,8 +610,8 @@ body.pov #top,body.pov #rail,body.pov #rail-toggle,body.pov #legend,body.pov #in
   <footer id="pp-note"></footer>
 </section>
 <div id="pov-hud" aria-hidden="true">
-  <div class="pov-top glass"><div><small>Standing near</small><b id="pov-near">…</b></div><button class="tbtn" id="pov-info">Details</button></div>
-  <p class="pov-hint" id="pov-hint">Drag to look around · tap a voice to walk to it · scroll or pinch to step</p>
+  <div class="pov-top glass"><div><small>Looking toward</small><b id="pov-near">…</b></div><button class="tbtn" id="pov-info">Details</button></div>
+  <p class="pov-hint" id="pov-hint">Drag to look around · tap a voice to face it · scroll or pinch to zoom</p>
   <div class="pov-bot"><button class="btn" id="pov-gyro" hidden>Look with phone</button><button class="btn pri" id="pov-leave">Leave ✕</button></div>
 </div>
 <div id="cinema" aria-hidden="true">
@@ -761,7 +761,7 @@ const edgeMat=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:f
       float rv=mix(1.,.3+.7*smoothstep(need*.5,need,nr),uLod)*(1.+.35*clamp(nr-1.,0.,1.));
       vC=uHeatMode>.5?ramp(ht):aColor;vA=max(aAlpha,min(ht,1.2))*uE*mix(rv,1.,min(ht,1.));gl_Position=projectionMatrix*mv;}`,
   fragmentShader:`varying vec3 vC;varying float vA;void main(){gl_FragColor=vec4(vC,vA);}`});
-scene.add(new THREE.LineSegments(eg,edgeMat));
+const edgeMesh=new THREE.LineSegments(eg,edgeMat);scene.add(edgeMesh);
 
 /* ── pulses travelling along the busiest visible threads ── */
 const PN=90,pp=new Float32Array(PN*3),pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pp,3));
@@ -784,25 +784,55 @@ function place(){const s=Math.sin(C.ph);camera.position.set(C.t.x+C.r*s*Math.sin
    to stand just short of a voice, turning to face it. look(yaw, pitch) comes from the phone's motion sensors. ── */
 let pov=null;
 const povDir=(y,p)=>new THREE.Vector3(Math.cos(p)*Math.sin(y),Math.sin(p),Math.cos(p)*Math.cos(y));
-const POV_STAND=.07;   /* how far short of a voice you stop: close enough that their threads fill the view */
+const POV_STAND=.07;
+/* ── the sky dome: every voice moves out onto one big sphere around you, and each conversation is drawn as an arc
+   along that sphere (a great circle), so nothing cuts through the middle: you stand on the ground and the threads
+   run overhead like sheet lightning. ── */
+const SHELL_R=1.25,ARC_SEG=14;let shell=null;
+function shellPositions(c){const out=new Float32Array(N*3);
+  for(let i=0;i<N;i++){let x=pos0[i*3]-c.x,y=pos0[i*3+1]-c.y,z=pos0[i*3+2]-c.z,l=Math.hypot(x,y,z);
+    if(l<1e-6){x=0;y=1;z=0;l=1;}out[i*3]=c.x+x/l*SHELL_R;out[i*3+1]=c.y+y/l*SHELL_R;out[i*3+2]=c.z+z/l*SHELL_R;}return out;}
+function buildArcs(c,sp){const n=E*ARC_SEG*2,ap=new Float32Array(n*3),ac=new Float32Array(n*3),a=new THREE.Vector3(),b=new THREE.Vector3(),u=new THREE.Vector3(),w=new THREE.Vector3();
+  let k=0;P.forEach((p,e)=>{a.set(sp[p.a*3]-c.x,sp[p.a*3+1]-c.y,sp[p.a*3+2]-c.z).normalize();b.set(sp[p.b*3]-c.x,sp[p.b*3+1]-c.y,sp[p.b*3+2]-c.z).normalize();
+    const om=Math.acos(Math.max(-1,Math.min(1,a.dot(b)))),so=Math.sin(om),al=Math.min(1,(ea[e*2]||edgeBase[e])*.9);
+    const pt=(f,o)=>{if(so<1e-5)o.copy(a);else o.copy(a).multiplyScalar(Math.sin((1-f)*om)/so).addScaledVector(b,Math.sin(f*om)/so);return o.multiplyScalar(SHELL_R).add(c);};
+    for(let s=0;s<ARC_SEG;s++){const f0=s/ARC_SEG,f1=(s+1)/ARC_SEG;pt(f0,u);pt(f1,w);
+      ap.set([u.x,u.y,u.z,w.x,w.y,w.z],k*3);
+      for(const [q,f] of [[0,f0],[1,f1]]){for(let ch=0;ch<3;ch++)ac[(k+q)*3+ch]=(ec[e*6+ch]*(1-f)+ec[e*6+3+ch]*f)*al;}
+      k+=2;}});
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(ap,3));g.setAttribute('color',new THREE.BufferAttribute(ac,3));
+  return new THREE.LineSegments(g,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending,opacity:0}));}   /* how far short of a voice you stop: close enough that their threads fill the view */
 R.pov={
   active:()=>!!pov,
   /* enter at eye [x,y,z] facing the point `at` (both optional: from where the camera is, facing where it looks) */
-  enter(eye,at){const e=eye?new THREE.Vector3(...eye):camera.position.clone(),a=at?new THREE.Vector3(...at):C.t.clone(),d=a.clone().sub(e).normalize();
+  enter(eye,at,opt){const e=eye?new THREE.Vector3(...eye):camera.position.clone(),a=at?new THREE.Vector3(...at):C.t.clone(),d=a.clone().sub(e).normalize();
     const cd=C.t.clone().sub(camera.position).normalize();
     C.r=T.r=.4;   /* labels and detail behave as when zoomed right in */
+    if(opt&&opt.shell){const c=e.clone(),sp=shellPositions(c),arcs=buildArcs(c,sp);scene.add(arcs);
+      e.y-=SHELL_R*.55;   /* stand low in the dome, as if on the ground, so the arcs curve overhead */
+      shell={c,from:pos.slice(),to:sp,t0:performance.now(),dur:1400,arcs,out:false};
+      /* look toward where that voice will sit on the dome */
+      if(at){const d0=new THREE.Vector3(...at).sub(c).normalize().multiplyScalar(SHELL_R).add(c).sub(e).normalize();d.copy(d0);}}
     pov={e:camera.position.clone(),E:e,y:Math.atan2(cd.x,cd.z),p:Math.asin(Math.max(-1,Math.min(1,cd.y))),Y:Math.atan2(d.x,d.z),P:Math.asin(Math.max(-1,Math.min(1,d.y))),dy:0,dp:0,gyro:null};
     camSoft=false;lastInteract=performance.now();},
-  leave(){if(!pov)return;/* hand the orbit camera the spot you were looking at, so leaving glides out instead of jumping */
+  leave(){if(!pov)return;
+    if(shell){shell.from=pos.slice();shell.to=pos0.slice();shell.t0=performance.now();shell.out=true;camera.fov=42;camera.updateProjectionMatrix();}/* hand the orbit camera the spot you were looking at, so leaving glides out instead of jumping */
     const d=povDir(pov.y,pov.p);C.t.copy(pov.e).addScaledVector(d,.3);T.t.set(0,0,0);C.r=.3;T.r=HOME_R();
     C.th=T.th=Math.atan2(-d.x,-d.z);C.ph=T.ph=Math.acos(Math.max(-1,Math.min(1,-d.y)));pov=null;lastInteract=performance.now();},
-  goTo(i){if(!pov)return;const v=new THREE.Vector3(pos[i*3],pos[i*3+1],pos[i*3+2]),from=pov.E.clone(),d=v.clone().sub(from);const len=d.length();
+  goTo(i){if(!pov)return;
+    if(shell){/* on the dome you stay put and turn to face them */const d=new THREE.Vector3(pos[i*3],pos[i*3+1],pos[i*3+2]).sub(pov.E).normalize();
+      if(!pov.gyro){pov.Y=Math.atan2(d.x,d.z);pov.P=Math.asin(Math.max(-1,Math.min(1,d.y)));}lastInteract=performance.now();return;}
+    const v=new THREE.Vector3(pos[i*3],pos[i*3+1],pos[i*3+2]),from=pov.E.clone(),d=v.clone().sub(from);const len=d.length();
     if(len<1e-6)return;d.normalize();pov.E=v.clone().addScaledVector(d,-Math.min(POV_STAND,len*.5));
     if(!pov.gyro){pov.Y=Math.atan2(d.x,d.z);pov.P=Math.asin(Math.max(-1,Math.min(1,d.y)));}lastInteract=performance.now();},
-  step(f){if(!pov)return;pov.E.addScaledVector(povDir(pov.y,pov.p),f);},
+  step(f){if(!pov)return;if(shell){camera.fov=Math.max(24,Math.min(90,camera.fov-f*120));camera.updateProjectionMatrix();return;}pov.E.addScaledVector(povDir(pov.y,pov.p),f);},
+  shell:()=>!!shell&&!shell.out,
   nudge(dy,dp){if(!pov)return;if(pov.gyro){pov.dy+=dy;pov.dp+=dp;}else{pov.Y+=dy;pov.P=Math.max(-1.45,Math.min(1.45,pov.P+dp));}},
   /* the voice nearest to where you stand */
-  nearest(){if(!pov)return -1;let b=-1,bd=1e9;for(let i=0;i<N;i++){if(alpha[i]<.3)continue;const d=pov.e.distanceTo(tmp.set(pos[i*3],pos[i*3+1],pos[i*3+2]));if(d<bd){bd=d;b=i;}}return b;},
+  nearest(){if(!pov)return -1;
+    if(shell){/* on the dome: the voice nearest the middle of your view */const d=povDir(pov.y,pov.p);let b=-1,bd=-2;
+      for(let i=0;i<N;i++){if(alpha[i]<.3)continue;tmp.set(pos[i*3],pos[i*3+1],pos[i*3+2]).sub(pov.e).normalize();const x=tmp.dot(d);if(x>bd){bd=x;b=i;}}return b;}
+    let b=-1,bd=1e9;for(let i=0;i<N;i++){if(alpha[i]<.3)continue;const d=pov.e.distanceTo(tmp.set(pos[i*3],pos[i*3+1],pos[i*3+2]));if(d<bd){bd=d;b=i;}}return b;},
   /* absolute heading from the motion sensors; dragging still adds on top */
   look(yaw,pitch){if(!pov)return;pov.gyro={y:yaw,p:pitch};},
   gyroOff(){if(pov){pov.Y=pov.y;pov.P=pov.p;pov.dy=pov.dp=0;pov.gyro=null;}},
@@ -932,6 +962,11 @@ function tick(now){raf=requestAnimationFrame(tick);const dt=Math.min(.05,(now-la
   /* camFast: Play needs to catch up with an exchange that left the screen, so no slow breath out */
   const k=1-Math.pow(.0015,dt),kr=camSoft&&T.r>C.r?1-Math.pow(camFast?.004:.05,dt):k;U.uLod.value+=(lodT-U.uLod.value)*Math.min(1,dt*3);/* in Play the camera turns slowly (about 2 s), so a new angle never whips */
   const kth=camSoft?1-Math.pow(.12,dt):k;C.th+=(T.th-C.th)*kth;C.ph+=(T.ph-C.ph)*kth;C.r+=(T.r-C.r)*kr;C.t.lerp(T.t,camSoft?kr:k);
+  if(shell){const f=Math.min(1,(now-shell.t0)/shell.dur),s=f<.5?4*f*f*f:1-Math.pow(-2*f+2,3)/2,a=new Float32Array(N*3);
+    for(let j=0;j<a.length;j++)a[j]=shell.from[j]+(shell.to[j]-shell.from[j])*s;R.setPositions(a);
+    shell.arcs.material.opacity=shell.out?1-s:s;edgeMesh.visible=shell.out?s>.5:s<.98;   /* straight threads hand over to the arcs */
+    if(f>=1&&shell.out){scene.remove(shell.arcs);shell.arcs.geometry.dispose();shell.arcs.material.dispose();R.setPositions(null);edgeMesh.visible=true;shell=null;}
+  }
   if(pov){/* glide to the new spot over about a second and a half; turn a little faster */
     pov.e.lerp(pov.E,1-Math.pow(.04,dt));
     const Y=pov.gyro?pov.gyro.y+pov.dy:pov.Y,P=Math.max(-1.45,Math.min(1.45,pov.gyro?pov.gyro.p+pov.dp:pov.P)),kl=1-Math.pow(pov.gyro?.0005:.006,dt);
@@ -1547,18 +1582,16 @@ function enter(at){if(R.pov.active())return;
   if(window.REL_PLAY&&REL_PLAY.active&&REL_PLAY.active())return;
   if(UI.closePanel)UI.closePanel();
   body.classList.add('pov');hud.setAttribute('aria-hidden','false');
-  if(at>=0){const v=V[at].p,c=centre(),d=[0,1,2].map(a=>v[a]-c[a]),len=Math.hypot(...d)||1;
-    /* stand just outside the voice, on the side facing the middle of the map, looking at them */
-    R.pov.enter(v.map((x,a)=>x-d[a]/len*.07),v);}
-  else{const c=centre();R.pov.enter(c,godI>=0?V[godI].p:null);}
-  hint('Drag to look around · tap a voice to walk to it · scroll or pinch to step');
+  /* you stand at the middle of the map; every voice moves out onto the sky around you */
+  const c=centre();R.pov.enter(c,(at>=0?V[at]:godI>=0?V[godI]:V[0]).p,{shell:true});
+  hint('Drag to look around · tap a voice to face it · scroll or pinch to zoom');
   if(R.labelsFor)R.labelsFor(null);}
 function leave(){if(!R.pov.active())return;gyroStop();R.pov.leave();body.classList.remove('pov');hud.setAttribute('aria-hidden','true');}
 function hint(t){const h=$('#pov-hint');h.textContent=t;h.classList.add('on');clearTimeout(hintT);hintT=setTimeout(()=>h.classList.remove('on'),6000);}
 
 /* tapping a voice walks you to it; tapping a thread opens it as usual */
 const click=UI.onClick;
-R.onClick(h=>{if(!R.pov.active()){if(click)click(h);return;}if(!h)return;if(h.t==='v'){R.pov.goTo(h.i);near=h.i;show();}else if(click)click(h);});
+R.onClick(h=>{if(!R.pov.active()){if(click)click(h);return;}if(!h)return;if(h.t==='v'){R.pov.goTo(h.i);near=h.i;show();}});
 
 function show(){$('#pov-near').textContent=near>=0?V[near].n:'…';}
 setInterval(()=>{if(!R.pov.active())return;const n=R.pov.nearest();if(n!==near){near=n;show();}},400);
@@ -1574,8 +1607,10 @@ document.addEventListener('keydown',e=>{
   if(k==='Escape'||k==='v'||k==='V'){e.preventDefault();e.stopImmediatePropagation();leave();}
   else if(k==='ArrowLeft'){e.preventDefault();R.pov.nudge(.18,0);}
   else if(k==='ArrowRight'){e.preventDefault();R.pov.nudge(-.18,0);}
-  else if(k==='ArrowUp'||k==='w'||k==='W'){e.preventDefault();R.pov.step(.06);}
-  else if(k==='ArrowDown'||k==='s'||k==='S'){e.preventDefault();R.pov.step(-.06);}},true);
+  else if(k==='ArrowUp'){e.preventDefault();R.pov.nudge(0,.12);}
+  else if(k==='ArrowDown'){e.preventDefault();R.pov.nudge(0,-.12);}
+  else if(k==='+'||k==='='){e.preventDefault();R.pov.step(.06);}
+  else if(k==='-'){e.preventDefault();R.pov.step(-.06);}},true);
 (window.PLAY_HOOKS=window.PLAY_HOOKS||[]).push({start:()=>leave()});
 
 /* ── the phone's motion sensors: look around by turning the phone. iPhones ask permission once, on a tap. ── */
