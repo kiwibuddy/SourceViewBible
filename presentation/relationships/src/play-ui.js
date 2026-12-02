@@ -81,9 +81,18 @@ function enterFull(){if(document.fullscreenElement)return;
 const pointOf=i=>[R.pos[i*3],R.pos[i*3+1],R.pos[i*3+2]];
 /* the safe part of the screen: clear of the cog, the edges, and the captions and transport below. The scene
    shifts its picture up by half the bottom inset, so the camera's target lands in the middle of that area. */
-function safeView(){const W=innerWidth,H=innerHeight,insB=Math.round(Math.min(H*(W<H?.36:.3),340));
-  return {W,H,cx:W/2,cy:H/2-insB/2,left:W*.06,right:W*.06,top:H*.09,bottom:insB+H*.02,fov:42,insB};}
-function cineInsets(){R.setInsets(0,0,safeView().insB,0);}
+/* the part of the screen the stars can use: below the run's title, above the transport bar. It used to keep 30–36% of the
+   height clear for the caption, which left the picture sitting high with an empty band under it. Now it measures the bar
+   and keeps only a strip for the caption: a little on wide screens, where the caption sits to the left, more on phones,
+   where it runs the full width. */
+let barTopCache=0;
+function safeView(){const W=innerWidth,H=innerHeight,bar=document.getElementById('cine-bar');
+  const r=bar&&bar.getBoundingClientRect();if(r&&r.height>0)barTopCache=H-r.top+(body.classList.contains('idle')?-12:0);
+  const fromBar=barTopCache||Math.min(140,H*.16),narrow=W<760;
+  const insB=Math.round(Math.min(H*(narrow?.3:.24),fromBar+(narrow?84:34)));
+  const top=Math.max(64,H*(narrow?.08:.085));
+  return {W,H,cx:W/2,cy:top/2+(H-insB)/2,left:W*(narrow?.04:.06),right:W*(narrow?.04:.06),top,bottom:insB+8,fov:42,insB};}
+function cineInsets(){const v=safeView();R.setInsets(0,0,v.insB,v.top);}
 addEventListener('resize',()=>{if(S)setTimeout(cineInsets,0);});
 /* frame a set of points: the director's centre, and a distance that fits them all on screen */
 function frameFor(points){const c=[0,1,2].map(a=>points.reduce((s,p)=>s+p[a],0)/points.length),th=S&&S.cs?S.cs.th.x:R.getOrbit().th,ph=S&&S.cs?S.cs.ph.x:1.28;   /* the angle actually on screen */

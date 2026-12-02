@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>SourceView Relationships · icon</title>
+<style>html,body{margin:0;background:#000}canvas{display:block;width:1024px;height:1024px}</style></head>
+<body><canvas id="c" width="1024" height="1024"></canvas>
+<script>
+/* SourceView Relationships home-screen icon: the SourceView three-bubble mark, reimagined as a galaxy web.
+   Open with ?v=A (nebula), ?v=B (star web) or ?v=C (galaxy glass). Deterministic: same picture every time. */
+const V=(new URLSearchParams(location.search).get('v')||'A').toUpperCase();
+const cv=document.getElementById('c'),g=cv.getContext('2d'),W=1024;
+let seed=7;const rnd=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
+/* the mark, measured from the 460px SourceView logo, centred and scaled */
+const S=1.86,OX=512-230*S,OY=512-232*S,M=(x,y)=>[OX+x*S,OY+y*S];
+const B=[ // back to front: red (God), green (main characters), blue (everyone else)
+ {c:[265,192],rx:176,ry:86,tail:[[318,104],[378,46],[380,124]],col:['#FF5A45','#C0261A','#FFB08A'],hue:8},
+ {c:[147,277],rx:126,ry:66,tail:[[78,322],[66,386],[128,338]],col:['#46D9A0','#0E6B4C','#B8F5DA'],hue:155},
+ {c:[275,356],rx:76,ry:41,tail:[[298,384],[323,416],[322,378]],col:['#6BA9FF','#1D46A8','#C9E0FF'],hue:215}];
+/* one continuous outline: the ellipse runs the long way round and the tail grows out of it, no seam */
+const TAU=Math.PI*2,mod=a=>((a%TAU)+TAU)%TAU;
+function geo(b,grow=0){const [cx,cy]=M(...b.c),rx=b.rx*S+grow,ry=b.ry*S+grow,t=b.tail.map(p=>M(...p));
+  const ang=p=>Math.atan2((p[1]-cy)/ry,(p[0]-cx)/rx),a0=ang(t[0]),a2=ang(t[2]),at=ang(t[1]);
+  const mid=a2+mod(a0-a2)/2,dm=Math.abs(mod(at-mid+Math.PI)-Math.PI),tipSide=dm<Math.PI/2;  // does the tip face the short arc between the tail's base points?
+  const d=Math.hypot(t[1][0]-cx,t[1][1]-cy),tip=[t[1][0]+(t[1][0]-cx)/d*grow*1.7,t[1][1]+(t[1][1]-cy)/d*grow*1.7];
+  return {cx,cy,rx,ry,a0,a2,tipSide,tip};}
+function shape(b,grow=0){const o=geo(b,grow);g.beginPath();g.moveTo(o.cx+o.rx*Math.cos(o.a0),o.cy+o.ry*Math.sin(o.a0));
+  g.lineTo(...o.tip);g.lineTo(o.cx+o.rx*Math.cos(o.a2),o.cy+o.ry*Math.sin(o.a2));g.ellipse(o.cx,o.cy,o.rx,o.ry,0,o.a2,o.a0,o.tipSide);g.closePath();}
+const underTail=(o,a)=>{const inShort=mod(a-o.a2)<mod(o.a0-o.a2);return o.tipSide?inShort:!inShort;};
+function inside(b,x,y){const [cx,cy]=M(...b.c),dx=(x-cx)/(b.rx*S),dy=(y-cy)/(b.ry*S);return dx*dx+dy*dy<1;}
+function edgePts(b,n){const o=geo(b),out=[];for(let k=0;k<n;k++){const a=k/n*TAU;if(underTail(o,a))continue;out.push([o.cx+Math.cos(a)*o.rx,o.cy+Math.sin(a)*o.ry]);}
+  const b0=[o.cx+o.rx*Math.cos(o.a0),o.cy+o.ry*Math.sin(o.a0)],b2=[o.cx+o.rx*Math.cos(o.a2),o.cy+o.ry*Math.sin(o.a2)];
+  for(const [p,q] of [[b0,o.tip],[o.tip,b2]])for(let k=0;k<5;k++)out.push([p[0]+(q[0]-p[0])*k/5,p[1]+(q[1]-p[1])*k/5]);out.push(b2);return out;}
+function glow(x,y,r,col,a){const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,col);gr.addColorStop(1,'rgba(0,0,0,0)');g.globalAlpha=a;g.fillStyle=gr;g.fillRect(x-r,y-r,2*r,2*r);g.globalAlpha=1;}
+function star(x,y,r,col='#fff',a=1){glow(x,y,r*5,col,a*.35);g.globalAlpha=a;g.fillStyle='#fff';g.beginPath();g.arc(x,y,r,0,7);g.fill();g.globalAlpha=1;}
+function night(){const bg=g.createRadialGradient(560,470,40,512,512,760);bg.addColorStop(0,'#13211D');bg.addColorStop(.55,'#0B1412');bg.addColorStop(1,'#040706');
+  g.fillStyle=bg;g.fillRect(0,0,W,W);g.globalCompositeOperation='lighter';
+  for(const [x,y,r,c,a] of [[260,250,420,'#123B5A',.35],[800,760,380,'#0E4A38',.3],[760,240,300,'#3A1414',.28],[300,820,300,'#1A2550',.25]])glow(x,y,r,c,a);
+  for(let i=0;i<520;i++){const x=rnd()*W,y=rnd()*W,r=rnd()<.94?rnd()*1.2+.3:rnd()*2+1.2;g.globalAlpha=.25+rnd()*.6;g.fillStyle='#E8F0FF';g.beginPath();g.arc(x,y,r,0,7);g.fill();}
+  g.globalAlpha=1;g.globalCompositeOperation='source-over';}
+/* the gap that separates each bubble from the one behind it, as in the SourceView mark */
+function gap(b,w=16){g.save();g.globalCompositeOperation='destination-out';shape(b,w);g.fillStyle='#000';g.fill();g.restore();}
+
+function A(){night();
+  const L=document.createElement('canvas');L.width=L.height=W;const lg=L.getContext('2d');
+  B.forEach((b,bi)=>{gap(b,b===B[0]?0:15);
+    g.save();shape(b);g.clip();
+    const [cx,cy]=M(...b.c);const base=g.createLinearGradient(cx-b.rx*S,cy-b.ry*S,cx+b.rx*S,cy+b.ry*S);base.addColorStop(0,b.col[1]);base.addColorStop(1,'#07100D');
+    g.fillStyle=base;g.fillRect(0,0,W,W);g.globalCompositeOperation='lighter';
+    for(let i=0;i<90;i++){const a=rnd()*7,d=Math.sqrt(rnd()),x=cx+Math.cos(a)*d*b.rx*S*1.05,y=cy+Math.sin(a)*d*b.ry*S*1.1,r=(18+rnd()*90)*(b.rx/176+.4);
+      glow(x,y,r,b.col[rnd()<.7?0:rnd()<.5?2:1],.10+rnd()*.16);}
+    {const o=geo(b),tx=o.tip[0]*.6+cx*.4,ty=o.tip[1]*.6+cy*.4;glow(tx,ty,b.rx*S*.45,b.col[0],.35);glow(o.tip[0]*.8+cx*.2,o.tip[1]*.8+cy*.2,b.rx*S*.25,b.col[2],.2);}
+    // a filament lane of dust and light
+    for(let i=0;i<40;i++){const u=i/40,x=cx-b.rx*S*.9+u*b.rx*S*1.8,y=cy+Math.sin(u*5+bi)*b.ry*S*.35;glow(x,y,26+rnd()*30,b.col[2],.06+rnd()*.05);}
+    for(let i=0;i<Math.round(b.rx*b.ry/90);i++){const a=rnd()*7,d=Math.sqrt(rnd()),x=cx+Math.cos(a)*d*b.rx*S,y=cy+Math.sin(a)*d*b.ry*S;star(x,y,rnd()<.9?rnd()*1.6+.6:rnd()*2.6+1.8,b.col[2],.5+rnd()*.5);}
+    g.restore();
+    g.save();shape(b);g.strokeStyle=b.col[2];g.globalAlpha=.55;g.lineWidth=3;g.shadowColor=b.col[0];g.shadowBlur=24;g.stroke();g.restore();});
+  // a few threads binding the three conversations together
+  g.globalCompositeOperation='lighter';const hubs=[M(232,170),M(140,272),M(276,356),M(330,205),M(96,300)];
+  [[0,1],[0,2],[1,2],[3,2],[4,0],[3,1]].forEach(([a,b])=>{g.strokeStyle='rgba(242,234,224,.35)';g.lineWidth=2;g.beginPath();g.moveTo(...hubs[a]);g.lineTo(...hubs[b]);g.stroke();});
+  hubs.forEach(p=>star(p[0],p[1],5,'#F2EAE0',1));g.globalCompositeOperation='source-over';}
+
+function Bv(){night();const nodes=[];
+  B.forEach((b,bi)=>{gap(b,b===B[0]?0:15);
+    g.save();shape(b);g.clip();const [cx,cy]=M(...b.c);g.fillStyle=b.col[1];g.globalAlpha=.55;g.fillRect(0,0,W,W);g.globalAlpha=1;glow(cx,cy,b.rx*S*1.1,b.col[0],.5);g.restore();
+    const ed=edgePts(b,Math.round(b.rx/3.2)),inn=[];
+    for(let i=0;i<Math.round(b.rx*b.ry/260);i++){let x,y;do{x=cx+(rnd()*2-1)*b.rx*S;y=cy+(rnd()*2-1)*b.ry*S;}while(!inside(b,x,y));inn.push([x,y]);}
+    function cx_(){} const pts=ed.concat(inn);
+    g.globalCompositeOperation='lighter';g.strokeStyle=b.col[0];
+    for(let i=0;i<pts.length;i++){const d=pts.map((p,j)=>[Math.hypot(p[0]-pts[i][0],p[1]-pts[i][1]),j]).sort((a,b)=>a[0]-b[0]);
+      for(let k=1;k<=3;k++){const j=d[k][1];if(j<i&&d[k][0]>90)continue;g.globalAlpha=i<ed.length&&j<ed.length?.75:.28;g.lineWidth=i<ed.length&&j<ed.length?3:1.4;g.beginPath();g.moveTo(...pts[i]);g.lineTo(...pts[j]);g.stroke();}}
+    g.globalAlpha=1;ed.forEach(p=>star(p[0],p[1],3.4,b.col[0],1));inn.forEach(p=>star(p[0],p[1],1.4+rnd()*2.4,b.col[2],.85));
+    g.globalCompositeOperation='source-over';nodes.push(inn);});
+  const [r0,g0,b0]=nodes;g.globalCompositeOperation='lighter';g.strokeStyle='#F2EAE0';g.lineWidth=1.6;
+  for(let k=0;k<9;k++){const sets=[[r0,g0],[r0,b0],[g0,b0]][k%3],p=sets[0][Math.floor(rnd()*sets[0].length)],q=sets[1][Math.floor(rnd()*sets[1].length)];g.globalAlpha=.32;g.beginPath();g.moveTo(...p);g.lineTo(...q);g.stroke();}
+  g.globalAlpha=1;g.globalCompositeOperation='source-over';}
+
+function C(){night();
+  // a spiral galaxy behind the mark, its core where God's bubble sits
+  const [gx,gy]=M(232,232);g.globalCompositeOperation='lighter';
+  for(let i=0;i<5200;i++){const arm=i%2,t=rnd()*3.4,a=t*2.3+arm*Math.PI+(rnd()-.5)*.55,r=30+t*125+rnd()*30;
+    const x=gx+Math.cos(a)*r,y=gy+Math.sin(a)*r*.62;if(x<0||y<0||x>W||y>W)continue;
+    const c=t<.6?'#FFE9D0':rnd()<.5?'#8FB6FF':'#9FF0CF';g.globalAlpha=(.55-t*.12)*rnd();g.fillStyle=c;g.beginPath();g.arc(x,y,rnd()*1.7+.4,0,7);g.fill();}
+  g.globalAlpha=1;glow(gx,gy,260,'#FFDDBB',.55);glow(gx,gy,90,'#FFFFFF',.8);g.globalCompositeOperation='source-over';
+  B.forEach((b,bi)=>{gap(b,b===B[0]?0:15);
+    g.save();shape(b);g.clip();const [cx,cy]=M(...b.c);
+    // keep the galaxy showing through, tinted, like coloured glass
+    g.globalCompositeOperation='source-over';const tint=g.createLinearGradient(cx,cy-b.ry*S,cx,cy+b.ry*S);
+    tint.addColorStop(0,b.col[0]+'B0');tint.addColorStop(1,b.col[1]+'D8');g.fillStyle=tint;g.fillRect(0,0,W,W);
+    g.globalCompositeOperation='lighter';
+    if(bi===0){const [hx,hy]=M(262,186);for(let k=0;k<46;k++){const a=k/46*7+rnd()*.1,l=120+rnd()*260;g.strokeStyle='rgba(255,220,200,.22)';g.lineWidth=1.4;g.beginPath();g.moveTo(hx,hy);g.lineTo(hx+Math.cos(a)*l,hy+Math.sin(a)*l);g.stroke();}
+      glow(hx,hy,150,'#FFD3B8',.7);star(hx,hy,9,'#fff',1);}
+    for(let i=0;i<Math.round(b.rx*b.ry/150);i++){let x,y;do{x=cx+(rnd()*2-1)*b.rx*S;y=cy+(rnd()*2-1)*b.ry*S;}while(!inside(b,x,y));star(x,y,rnd()*1.8+.6,b.col[2],.55+rnd()*.45);}
+    const hl=g.createLinearGradient(cx,cy-b.ry*S,cx,cy);hl.addColorStop(0,'rgba(255,255,255,.22)');hl.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=hl;g.fillRect(0,0,W,W);
+    g.restore();
+    g.save();shape(b);g.lineWidth=4;g.strokeStyle=b.col[2];g.shadowColor=b.col[0];g.shadowBlur=30;g.globalAlpha=.85;g.stroke();g.restore();});}
+
+({A,B:Bv,C})[V]();document.title='ready';
+</script></body></html>
