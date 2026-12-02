@@ -227,3 +227,29 @@ test('holdZoom widens at once, holds, then eases back', () => {
   const r = DR.holdZoom(h, 2, 0.5);                   // past the hold: easing back
   assert.ok(r < 4 && r > 2, String(r));
 });
+
+/* ── the home shot and trips ── */
+const homeFor = (D, tb, opts = {}) => {
+  // God→Moses, Moses→God, Aaron (near) speeches, then one far Jesus→Moses, then back to God→Moses
+  const idx = Int32Array.from([0, 1, 0, 1, 0, 6, 0, 1, 0, 1]);
+  const starts = Float64Array.from(Array.from({ length: 11 }, (_, i) => i));
+  const pos = Float32Array.from(D.voices.flatMap((v, i) => (i === 4 ? [0, -6, 4] : v.p)));   // Jesus far away
+  return DR.homeShot(D, idx, starts, tb, 1, pos, planView, 0, 1.3, { minDist: 0.2, maxDist: 50, ...opts });
+};
+
+test('homeShot: the far voice is not part of the home shot, and a trip is flagged ahead of time', () => {
+  const D = fixture(), before = homeFor(D, 1.5), during = homeFor(D, 5.5), after = homeFor(D, 9.5);
+  assert.equal(before.far, null);                     // 3.5 s before the far speech: just home
+  assert.ok(homeFor(D, 4.2).far, 'flagged about a second ahead');
+  assert.ok(during.far && during.far.j === 5);
+  assert.equal(after.far, null);
+  // the home distance doesn't jump when the far speech is in the window
+  assert.ok(Math.abs(during.homeD - before.homeD) < 0.5 * before.homeD, `${during.homeD} vs ${before.homeD}`);
+});
+
+test('lookToward faces the far point and stays within the limit of the slow orbit', () => {
+  const th = DR.lookToward([0, 0, 0], [0, 0, -1], 0, 0);   // far point straight ahead along -z: camera at +z (θ = 0)
+  assert.ok(Math.abs(th) < 1e-9);
+  const lim = DR.lookToward([0, 0, 0], [0, 0, 1], 0, 0, Math.PI / 2);   // behind: wants π, held to π/2
+  assert.ok(Math.abs(Math.abs(lim) - Math.PI / 2) < 1e-9);
+});

@@ -110,6 +110,43 @@ function plan(D,idx,starts,tb,spb,pos,view,th,ph,o){const n=idx.length,minD=o.mi
 function holdZoom(h,target,dt,hold=1.2,rate=.55){if(h.r===undefined||target>=h.r){h.r=target;h.t=0;return h.r;}
   h.t+=dt;if(h.t>hold)h.r+=(target-h.r)*(1-Math.exp(-rate*dt));return h.r;}
 
-const API={gatherLayout,broadsideTheta,fitDistance,spring,leadWeight,plan,holdZoom};
+/* ── the home shot (book, story and other slower runs) ──
+   The camera rests on the conversation under way and its neighbours: the last `back` and next `ahead` speeches, by
+   count, so the shot doesn't change with speed. Its centre is the median of those speeches' own centres, so one far
+   voice can't drag it, and its size follows how far apart speaker and listener typically are: a tight group gets a close
+   shot, a spread-out one a wider shot. A voice beyond `reach` (a few typical spans from the centre) isn't part of the
+   home shot; when the speech under way or one starting within `lead` s reaches it, that's a trip (far): the caller turns
+   toward it, widens if it must, and comes home afterwards. */
+const median=a=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;};
+function speechPoints(D,si,pos){const s=D.spans[si],ids=[s[0],...((s.length>8&&s[8])||[]),...s[1]].filter((v,i,a)=>v>=0&&a.indexOf(v)===i);
+  return ids.map(i=>[pos[i*3],pos[i*3+1],pos[i*3+2]]);}
+function homeShot(D,idx,starts,tb,spb,pos,view,th,ph,o){const n=idx.length,back=o.back??3,ahead=o.ahead??5,lead=o.lead??1,minD=o.minDist||.5,maxD=o.maxDist||4;
+  if(!n)return null;
+  let lo=0,hi=n;while(lo<hi){const m=(lo+hi)>>1;if(starts[m]<=tb)lo=m+1;else hi=m;}const k=Math.max(0,Math.min(n-1,lo-1));
+  const win=[];for(let j=Math.max(0,k-back);j<=Math.min(n-1,k+ahead);j++){const pts=speechPoints(D,idx[j],pos);if(!pts.length)continue;
+    win.push({j,pts,c:[0,1,2].map(a=>pts.reduce((q,p)=>q+p[a],0)/pts.length)});}
+  if(!win.length)return null;
+  /* the speech under way counts twice toward the centre */
+  const cs=win.flatMap(w=>w.j===k?[w.c,w.c]:[w.c]),center=[0,1,2].map(a=>median(cs.map(c=>c[a])));
+  /* typical speaker-to-listener distance */
+  const gaps=win.map(w=>w.pts.length>1?Math.max(...w.pts.slice(1).map(p=>Math.hypot(p[0]-w.pts[0][0],p[1]-w.pts[0][1],p[2]-w.pts[0][2]))):0).filter(x=>x>0);
+  const typ=median(gaps),reach=Math.max(o.minReach??.18,(o.reachK??2.5)*typ);
+  const near=p=>Math.hypot(p[0]-center[0],p[1]-center[1],p[2]-center[2])<=reach;
+  const core=win.flatMap(w=>w.pts.filter(near));
+  const homeD=Math.min(maxD,Math.max(minD,core.length?fitDistance(core,center,th,ph,view):minD));
+  /* a trip: the speech under way, or one starting within `lead` s, reaching past the home shot */
+  let far=null;
+  for(let j=k;j<n&&j<=k+ahead;j++){if(j>k&&(starts[j]-tb)*spb>lead)break;
+    const pts=speechPoints(D,idx[j],pos),out=pts.filter(p=>!near(p));
+    if(out.length){const d=p=>Math.hypot(p[0]-center[0],p[1]-center[1],p[2]-center[2]);
+      far={j,pt:out.reduce((a,b)=>d(b)>d(a)?b:a),pts,ends:(starts[j+1]-tb)*spb};break;}}
+  return {k,center,homeD,core,typ,reach,far};}
+/* the azimuth that looks from the home centre out toward a far point (the far voice ends up off in the distance,
+   beyond the group, instead of off to one side); stays within `limit` of the slow orbit th0 */
+function lookToward(center,pt,cur,th0,limit=Math.PI/2){const dx=pt[0]-center[0],dz=pt[2]-center[2];if(Math.hypot(dx,dz)<1e-6)return cur;
+  let th=Math.atan2(-dx,-dz);th+=Math.round((cur-th)/(2*Math.PI))*2*Math.PI;   /* the nearest turn of the circle */
+  return Math.max(th0-limit,Math.min(th0+limit,th));}
+
+const API={gatherLayout,broadsideTheta,fitDistance,spring,leadWeight,plan,holdZoom,homeShot,lookToward,speechPoints};
 if(typeof module==='object'&&module.exports)module.exports=API;else root.PLAY_DIRECTOR=API;
 })(typeof window!=='undefined'?window:globalThis);
