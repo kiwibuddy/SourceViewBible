@@ -402,7 +402,7 @@ body.cinema #gl{cursor:default}
 #cine-title.on{opacity:1;transform:none}
 #cine-title h2{font:400 clamp(44px,7vw,96px)/1 var(--display);color:#fff;letter-spacing:-.01em}
 #cine-title p{margin-top:12px;font:600 15px var(--sans);letter-spacing:.06em;color:var(--ink-2)}
-#cine-cap{position:fixed;left:6vw;right:6vw;bottom:calc(118px + env(safe-area-inset-bottom));z-index:12;pointer-events:none;max-width:880px;transition:opacity .35s}
+#cine-cap{position:fixed;left:6vw;right:6vw;bottom:calc(118px + env(safe-area-inset-bottom));z-index:12;pointer-events:none;max-width:880px;transition:opacity .35s,transform .6s var(--out)}
 #cine-cap .of{margin-bottom:6px;font:700 11.5px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--ink-2);text-shadow:0 1px 8px rgba(0,0,0,.9)}
 #cine-cap .story{margin-bottom:4px;font:400 clamp(26px,3.4vw,44px)/1.05 var(--display);color:var(--acc);text-shadow:0 2px 18px rgba(0,0,0,.9)}
 #cine-cap .who{font:700 clamp(18px,2.2vw,28px)/1.2 var(--sans);color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.9)}
@@ -438,6 +438,9 @@ body.cinema #gl{cursor:default}
 body.cinema.idle #cine-cog,body.cinema.idle #cine-bar{opacity:0;pointer-events:none}
 body.cinema.idle #cine-bar{transform:translate(-50%,12px)}
 body.cinema.idle{cursor:none}
+/* when the play bar hides, the caption settles down to the bottom of the screen, and rises again with the bar */
+body.cinema.idle #cine-cap{transform:translateY(88px)}
+@media (max-width:600px) and (orientation:portrait){body.cinema.idle #cine-cap{transform:translateY(98px)}}
 #cine-end{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:14;padding:28px 30px;border-radius:22px;text-align:center;display:none;max-width:calc(100vw - 32px)}
 #cine-end.on{display:block}
 #cine-end h3{font:400 clamp(28px,4vw,44px)/1.1 var(--display);color:#fff}
