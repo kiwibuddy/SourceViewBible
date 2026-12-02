@@ -1,6 +1,6 @@
 # SourceView Relationships: Play mode ("Lightning")
 
-Status: draft for Nathaniel's approval · 2026-11-30
+Status: built 2026-12-01 (plan: docs/superpowers/plans/2026-12-01-relationships-play-mode.md) · designed 2026-11-30
 Applies to: `presentation/relationships/` (live at https://sourceview-relationships.vercel.app)
 
 ## Intent
@@ -21,7 +21,7 @@ Press Play and watch the Bible's conversations happen. Every speech becomes a bo
 ## Non-goals (v1)
 
 - Historical chronology. Order is **Bible (canonical) order**, the order the speeches already sit in. Chronological journeys from SourceView Together (Gospels, David's life) are a possible v2.
-- Sound or music.
+- Sound or music. *(Superseded 2026-12-01: an original soundtrack now plays with Play; see `src/play-music.js` and the README.)*
 - Video export. Screen recording covers it for now.
 - New Bible text. Captions use what the page already has: names, references and the existing short excerpts.
 - Changes to the saved 3D layout (`tools/layout.mjs` output).
@@ -96,6 +96,33 @@ Speech `s` fires at its start time:
 
 Heat is what makes it look like a brain scan. In the "Heat" colour setting, stars and threads move along a ramp (deep blue → cyan → white) by heat, instead of using voice colours.
 
+### Styles (added 2026-12-01, after Nathaniel watched the first build)
+
+Lightning alone felt too loud, so the strike became one of three styles (cog "Style", key `S`):
+
+- **Messages** (default): a soft bubble with a short trail glides from the speaker to each listener, staggered like a group message, and lands with a small notification ping. The speaker sends with a tiny pulse instead of the big shock ring. Talking to oneself loops out and back to the speaker, like a note to self, and "to no one named" drifts out and dissolves.
+- **Neural**: a faint, slightly curved pathway lights up with an impulse running along it, ending in a soft synapse flash. Self-talk gives two soft pulses at the speaker.
+- **Lightning**: as described below.
+
+The auto camera moves more in every style:
+- a slow orbit (about 0.085 rad/s) with a gentle tilt
+- a turn of up to 1.1 rad at a time to see each exchange side-on, eased over about 2 s
+- tighter framing that reacts sooner, with a minimum frame so self-talk doesn't dive onto one star
+- a slow 8% push-in across each speech when speeches come slower than 4 a second
+
+**The anticipating camera (replaces the first reactive fix, 2026-12-01).** The reactive version snapped and pumped, so it was replaced:
+- Each frame the camera plans from the speeches it knows are coming (`plan` in `play-director.js`).
+- **Weights:** upcoming exchanges ramp in over 1.8 s of screen time and count fully for the last 0.6 s before they start. Finished ones fade over 1.2 s.
+- **Where it looks:** the centre leans toward what's coming. The distance is wide enough for each exchange in proportion to its weight, so a far jump eases the camera out before it happens and back in afterwards.
+- **Tilt and turn:** big jumps tilt the view up to see across. The orbit turns part of the way to see the exchange, or the coming jump, side-on, and keeps a slow drift.
+- **Springs:** every move (centre, distance, turn, tilt) runs on critically damped springs, solved exactly, so moves ease in and out with no overshoot or snaps.
+- **Zoom angle:** zoom is planned for the angle actually on screen.
+- **Fast runs** (whole Bible, testaments) look about 14 speeches ahead and 8 behind instead of a fixed 1.8 s. When more than 8 speeches are in view, the zoom fits about 85% of them rather than every outlier, so the camera follows the story under way.
+- **Effect, measured:** in the whole Bible, the typical camera distance during the New Testament went from 2.02 to 0.61 (close in 83% of the time instead of 0%), and during the Old Testament from 1.60 to 0.89.
+- **Removed:** the per-speech push-in, the forced re-frames and the fast zoom-out.
+- **Measured at 60 fps:** speaker and listeners are fully on screen 100% of the time in Sodom & Gomorrah and Genesis, and 98% in Jeremiah, the jumpiest book.
+- **Cinema** still clears the hidden filter rail's sideways offset and keeps the picture above the captions.
+
 ### Timing
 
 - Each speech has a **base duration** at 1×: `d = clamp(0.35 + 0.12·√words, 0.35, 2.2)` seconds. Longer speeches hold a little longer, and the Sermon on the Mount (11,251 words) can't stall the run.
@@ -161,6 +188,7 @@ Results:
 |---|---|
 | Captions | Off · Names · Names + reference · **+ Excerpt** |
 | Star labels | Off · **Speaking now** · Whole cast |
+| Name hold | Short (1.5 s) · **Medium (4 s)** · Long (10 s): how long a name stays after that person last took part (added 2026-12-01; names had pulsed) |
 | Arrangement | **Keep places** · Gather the cast |
 | Colour | **Voices** · Spheres · Heat |
 | Afterglow | Short · **Medium** · Permanent |
@@ -209,6 +237,16 @@ The density bar is a histogram of speeches across the scope, tinted by sphere. I
 
 Opening such a link shows the scope's first frame paused, with a big ▶. Browsers require a click before going full screen.
 
+## What Play leaves out (decided by Nathaniel, 2026-12-01)
+
+Play is about people speaking to each other. It leaves out two kinds of narrator-marked speech:
+- **The editorial voice:** a voice most of whose speeches are psalm titles at "verse 0". That's the Compiler: 117 speeches, including the note at Psalm 72:20.
+- **Whole-book letters:** a speech that is a whole book on its own. That's each New Testament letter (Romans to Jude, Hebrews' "Preacher" included).
+
+Their books (21) and stories (21) are hidden from the picker, search and panel links. Narrator-marked lines inside a scene stay, like the Choir in Song of Songs.
+
+Counts: whole Bible 6,347 speeches (was 6,485), Old Testament 4,578, New Testament 1,769, Psalms 150. The explorer is unchanged.
+
 ## Data changes
 
 - `tools/build_data.py` (or a new `tools/build_stories.py`) reads SVB-Reader `assets/data/SegmentTitles.json` and adds to `rel.json`:
@@ -230,10 +268,12 @@ Opening such a link shows the scope's first frame paused, with a big ▶. Browse
 
 **Decided: each speech's own sphere (Nathaniel, 2026-11-30).**
 
-- `build_data.py` already computes each speech's sphere word counts (`sph`) and discards them. It will write them out as an 8th field on each `spans` row: the 7 sphere word counts, or the index of the dominant sphere if size matters.
+- **Done (2026-12-01).** Each `spans` row now has an 8th field: the speech's 7 sphere word counts, in `spheres` order (e.g. Gen 1:3 → `[0,4,0,0,0,0,4]`).
+  - All 7 counts are kept, not only the top sphere, because most speeches touch 3–4 spheres (only 45 touch none). It adds about 120 KB (`rel.json` 1.74 → 1.83 MB).
+  - Checked: every other part of `rel.json` is unchanged, including every star's 3D position. Each voice's sphere totals equal the sum of its speeches' counts, co-speakers included (137 speeches have more than one speaker; the row names the first). The rebuilt page loads with no console errors.
 - Bolts in Spheres colour, the density bar's tint and sphere filtering then use the speech's own sphere.
 - Stories go into the same pipeline: `build_data.py` (or a helper it calls) reads `SegmentTitles.json`.
-- **Nathaniel runs the rebuild on his Mac**, where the database lives:
+- **The rebuild runs locally**, where the database lives (`~/Documents/GitHub/SourceViewBible/Datasets/en/unified/sourceview.sqlite3` and `build/metadata/`). A local Claude session runs it, so there's no hand-off to Nathaniel:
 
   ```
   python3 tools/build_data.py
@@ -241,8 +281,8 @@ Opening such a link shows the scope's first frame paused, with a big ▶. Browse
   python3 build.py
   ```
 
-- **`layout.mjs` must be re-run after every `build_data.py` run.** `build_data.py` rewrites `rel.json` without positions.
-- The builder can't run this pipeline in the cloud. Code changes there are checked by review plus a dry run against a hand-made sample, and the real check is Nathaniel's rebuild.
+- **`layout.mjs` must be re-run after every `build_data.py` run.** `build_data.py` rewrites `rel.json` without positions. The layout is deterministic, so the same data gives the same map.
+- A cloud session can't reach the database, so data changes belong in a local session.
 - **Fallback:** if `spans` rows lack the 8th field (an old `rel.json`), play mode falls back to the pair's dominant sphere, so the page never breaks.
 
 ## Rendering notes (builder's latitude within these)

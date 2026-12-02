@@ -1,7 +1,9 @@
 /* SourceView Relationships · 3D constellation engine (three.js r149, classic build)
    Exposes window.REL_SCENE. The UI sets target visibility per voice and per thread; the scene eases toward it.
    API: setNodeTargets(Float32Array N), setEdgeTargets(Float32Array E), setFocus(i|-1), setEdgeColorMode('role'|'sphere'),
-        setPulseEdges(int[]), flyTo(i), home(), onHover(fn), onClick(fn), labelsFor(fn) */
+        setPulseEdges(int[]), flyTo(i), home(), onHover(fn), onClick(fn), labelsFor(fn)
+   Play mode hooks: three, pos, setPositions(arr|null), setHeat(node|null, edge|null), setColourMode('voices'|'spheres'|'heat'),
+        setCamTarget([x,y,z], r), setDrift(bool), onManualCamera(fn), onFrame(fn(dt,t)), setRenderHook(fn|null), getLabelsFn(), HOME_R() */
 (function(){
 'use strict';
 const THREE=window.THREE, D=window.REL_DATA, R=window.REL_SCENE={};
@@ -30,19 +32,25 @@ const pos=new Float32Array(N*3),col=new Float32Array(N*3),size=new Float32Array(
 const nodeTarget=new Float32Array(N).fill(1),hiTarget=new Float32Array(N);
 V.forEach((v,i)=>{pos.set(v.p,i*3);const c=new THREE.Color(ROLE_COL[v.r]||ROLE_COL.support);col.set([c.r,c.g,c.b],i*3);
   size[i]=v.w?7+52*Math.sqrt(v.w/maxW):5+Math.min(7,Math.sqrt(v.heard||1)*1.4);kind[i]=v.w?0:1;delay[i]=rank[i]*1.5+rnd(i)*.25;});
-const size0=size.slice(),sizeT=size.slice();
+const size0=size.slice(),sizeT=size.slice(),pos0=pos.slice(),colRole=col.slice(),colSph=new Float32Array(N*3),heatN=new Float32Array(N);
+const sphArg=a=>window.SPHERES_LOGIC.main(D,a);   /* most-tagged sphere; ties settled fairly (spheres.js) */
+V.forEach((v,i)=>{const j=sphArg(v.sph),c=new THREE.Color(j<0?'#7E8C98':SPH_COL[j]);colSph.set([c.r,c.g,c.b],i*3);});
 const ng=new THREE.BufferGeometry();
 ng.setAttribute('position',new THREE.BufferAttribute(pos,3));ng.setAttribute('aColor',new THREE.BufferAttribute(col,3));
 ng.setAttribute('aSize',new THREE.BufferAttribute(size,1));ng.setAttribute('aKind',new THREE.BufferAttribute(kind,1));
 const aAlpha=new THREE.BufferAttribute(alpha,1),aHi=new THREE.BufferAttribute(hi,1);
+const aHeatN=new THREE.BufferAttribute(heatN,1);ng.setAttribute('aHeat',aHeatN);
 ng.setAttribute('aRank',new THREE.BufferAttribute(rank,1));ng.setAttribute('aAlpha',aAlpha);ng.setAttribute('aHi',aHi);ng.setAttribute('aDelay',new THREE.BufferAttribute(delay,1));
-const U={uT:{value:0},uPR:{value:DPR},uScale:{value:1},uE:{value:0},uO:{value:0},uLod:{value:1}};
+const U={uT:{value:0},uPR:{value:DPR},uScale:{value:1},uE:{value:0},uO:{value:0},uLod:{value:1},uHeatOn:{value:0},uHeatMode:{value:0}};
+/* heat ramp for the "Heat" colour setting: deep blue → cyan → white */
+const RAMP=`vec3 ramp(float h){h=clamp(h,0.,1.);return h<.5?mix(vec3(.106,.165,.541),vec3(.184,.827,1.),h*2.):mix(vec3(.184,.827,1.),vec3(1.),(h-.5)*2.);}`;
 const nodeMat=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending,
-  vertexShader:`attribute vec3 aColor;attribute float aSize,aKind,aAlpha,aHi,aDelay,aRank;uniform float uT,uPR,uScale,uLod;varying vec3 vC;varying float vA,vK,vH;
-    void main(){float k=clamp((uT-aDelay)/1.2,0.,1.);k=1.-pow(1.-k,3.);vec3 p=position*mix(.04,1.,k);vec4 mv=modelViewMatrix*vec4(p,1.);
+  vertexShader:`attribute vec3 aColor;attribute float aSize,aKind,aAlpha,aHi,aDelay,aRank,aHeat;uniform float uT,uPR,uScale,uLod,uHeatOn,uHeatMode;varying vec3 vC;varying float vA,vK,vH;
+    ${RAMP}
+    void main(){float ht=aHeat*uHeatOn;float k=clamp((uT-aDelay)/1.2,0.,1.);k=1.-pow(1.-k,3.);vec3 p=position*mix(.04,1.,k);vec4 mv=modelViewMatrix*vec4(p,1.);
       float d=max(.05,-mv.z),nr=${REF.toFixed(2)}/d,need=.55+aRank*2.4,rv=.34+.66*smoothstep(need*.55,need,nr);rv=mix(1.,max(rv,aHi),uLod);
-      gl_Position=projectionMatrix*mv;gl_PointSize=min(150.*uPR,max(2.5,aSize*uPR*uScale*${(3.2/REF).toFixed(4)}*pow(nr,${GROW.toFixed(2)})*(1.+.7*aHi)))*k;
-      vC=aColor;vA=aAlpha*k*rv;vK=aKind;vH=aHi;}`,
+      gl_Position=projectionMatrix*mv;gl_PointSize=min(150.*uPR,max(2.5,aSize*uPR*uScale*${(3.2/REF).toFixed(4)}*pow(nr,${GROW.toFixed(2)})*(1.+.7*aHi+.6*min(ht,1.))))*k;
+      vC=uHeatMode>.5?ramp(ht):aColor;vA=max(aAlpha,min(ht,1.2))*k*mix(rv,1.,min(ht,1.));vK=aKind;vH=max(aHi,ht);}`,
   fragmentShader:`varying vec3 vC;varying float vA,vK,vH;
     void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;vec3 c;float a;
       if(vK>.5){float ring=smoothstep(.2,.0,abs(r-.6));float halo=smoothstep(1.,.2,r)*.12;c=vC*(ring+halo)+vec3(1.)*ring*.2*vH;a=(ring*.85+halo)*vA;}
@@ -56,17 +64,19 @@ const edgeTarget=new Float32Array(E),edgeCur=new Float32Array(E),edgeBase=new Fl
 const maxPW=Math.max(...P.map(p=>p.wab+p.wba));
 P.forEach((p,e)=>{ep.set(V[p.a].p,e*6);ep.set(V[p.b].p,e*6+3);
   const ca=new THREE.Color(ROLE_COL[V[p.a].r]),cb=new THREE.Color(ROLE_COL[V[p.b].r]);ecRole.set([ca.r,ca.g,ca.b,cb.r,cb.g,cb.b],e*6);
-  let j=-1,m=0;p.sph.forEach((x,k)=>{if(x>m){m=x;j=k;}});const cs=new THREE.Color(j<0?'#7E8C98':SPH_COL[j]);ecSph.set([cs.r,cs.g,cs.b,cs.r,cs.g,cs.b],e*6);
+  const j=sphArg(p.sph),cs=new THREE.Color(j<0?'#7E8C98':SPH_COL[j]);ecSph.set([cs.r,cs.g,cs.b,cs.r,cs.g,cs.b],e*6);
   edgeBase[e]=.16+.84*Math.log1p(p.wab+p.wba)/Math.log1p(maxPW);edgeTarget[e]=edgeBase[e];});
 ec.set(ecRole);
 const eg=new THREE.BufferGeometry();eg.setAttribute('position',new THREE.BufferAttribute(ep,3));
 const aEC=new THREE.BufferAttribute(ec,3),aEA=new THREE.BufferAttribute(ea,1);eg.setAttribute('aColor',aEC);eg.setAttribute('aAlpha',aEA);
+const heatE=new Float32Array(E*2),aHeatE=new THREE.BufferAttribute(heatE,1);eg.setAttribute('aHeat',aHeatE);const ep0=ep.slice();
 const eWeak=new Float32Array(E*2);for(let e=0;e<E;e++)eWeak[e*2]=eWeak[e*2+1]=1-edgeBase[e];eg.setAttribute('aWeak',new THREE.BufferAttribute(eWeak,1));
 const edgeMat=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending,
-  vertexShader:`attribute vec3 aColor;attribute float aAlpha,aWeak;uniform float uE,uLod;varying vec3 vC;varying float vA;
-    void main(){vec4 mv=modelViewMatrix*vec4(position,1.);float nr=${REF.toFixed(2)}/max(.05,-mv.z),need=.6+aWeak*2.2;
+  vertexShader:`attribute vec3 aColor;attribute float aAlpha,aWeak,aHeat;uniform float uE,uLod,uHeatOn,uHeatMode;varying vec3 vC;varying float vA;
+    ${RAMP}
+    void main(){float ht=aHeat*uHeatOn;vec4 mv=modelViewMatrix*vec4(position,1.);float nr=${REF.toFixed(2)}/max(.05,-mv.z),need=.6+aWeak*2.2;
       float rv=mix(1.,.3+.7*smoothstep(need*.5,need,nr),uLod)*(1.+.35*clamp(nr-1.,0.,1.));
-      vC=aColor;vA=aAlpha*uE*rv;gl_Position=projectionMatrix*mv;}`,
+      vC=uHeatMode>.5?ramp(ht):aColor;vA=max(aAlpha,min(ht,1.2))*uE*mix(rv,1.,min(ht,1.));gl_Position=projectionMatrix*mv;}`,
   fragmentShader:`varying vec3 vC;varying float vA;void main(){gl_FragColor=vec4(vC,vA);}`});
 scene.add(new THREE.LineSegments(eg,edgeMat));
 
@@ -80,13 +90,15 @@ let pulseEdges=P.map((p,e)=>e).slice(0,140);
 
 /* ── camera: a soft orbit around a target, with fly-to ── */
 const C={th:-.6,ph:1.32,r:3.4,t:new THREE.Vector3()},T={th:-.6,ph:1.32,r:3.4,t:new THREE.Vector3()};
-let lastInteract=0;R.focus=-1;
+let lastInteract=0,camSoft=false,camFast=false,drift=0;R.focus=-1;
+const manual=()=>{camSoft=false;if(R._manual)R._manual();};
 const HOME_R=()=>innerWidth<900?3.6:2.75;
 let insL=0,insR=0,insB=0,insT=0,offCur=0,offYCur=0;
 R.setInsets=(l,r,b,t)=>{insL=l;insR=r;insB=b||0;insT=t||0;};
 function place(){const s=Math.sin(C.ph);camera.position.set(C.t.x+C.r*s*Math.sin(C.th),C.t.y+C.r*Math.cos(C.ph),C.t.z+C.r*s*Math.cos(C.th));camera.lookAt(C.t);}
-R.flyTo=(i,r)=>{T.t.set(V[i].p[0],V[i].p[1],V[i].p[2]);T.r=r||1.2;lastInteract=performance.now();};
-R.home=()=>{T.t.set(0,0,0);T.r=HOME_R();lastInteract=performance.now();};
+R.flyTo=(i,r)=>{camSoft=false;T.t.set(pos[i*3],pos[i*3+1],pos[i*3+2]);T.r=r||1.2;lastInteract=performance.now();};
+R.home=()=>{camSoft=false;T.t.set(0,0,0);T.r=HOME_R();lastInteract=performance.now();};
+R.HOME_R=HOME_R;
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.setViewOffset(w,h,-offCur,-offYCur,w,h);U.uScale.value=Math.max(.6,h/900);}
 addEventListener('resize',resize);resize();T.r=C.r=HOME_R();
 
@@ -99,6 +111,7 @@ canvas.addEventListener('pointermove',e=>{mouse={x:e.clientX,y:e.clientY};const 
   if(downAt&&Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y)>5){dragged=true;canvas.classList.add('dragging');}
   if(ptrs.size===2){const a=[...ptrs.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinch0)zoomAt(pinch0/d,(a[0].x+a[1].x)/2,(a[0].y+a[1].y)/2);pinch0=d;}
   else if(dragged){T.th-=dx*.0055;T.ph=Math.min(2.9,Math.max(.25,T.ph-dy*.0045));}
+  if(dragged||ptrs.size===2)manual();
   lastInteract=performance.now();});
 const up=e=>{ptrs.delete(e.pointerId);canvas.classList.remove('dragging');if(ptrs.size<2)pinch0=0;
   if(downAt&&!dragged&&e.type==='pointerup'){const h=pick(e.clientX,e.clientY);if(R._click)R._click(h);}downAt=null;};
@@ -111,7 +124,7 @@ function zoomAt(f,x,y){const r1=Math.min(8,Math.max(.35,T.r*f)),g=1-r1/T.r;
     const hit=camera.position.clone().addScaledVector(ray,C.r);T.t.addScaledVector(hit.sub(T.t),g);}
   else if(g<0&&r1>2.2)T.t.multiplyScalar(Math.max(0,1+g*1.6));
   T.r=r1;lastInteract=performance.now();}
-canvas.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Math.exp(e.deltaY*.0011),e.clientX,e.clientY);},{passive:false});
+canvas.addEventListener('wheel',e=>{e.preventDefault();manual();zoomAt(Math.exp(e.deltaY*.0011),e.clientX,e.clientY);},{passive:false});
 R.zoomAt=zoomAt;R.cam=()=>({r:+C.r.toFixed(3),target:+T.r.toFixed(3),t:[C.t.x,C.t.y,C.t.z].map(x=>+x.toFixed(2))});
 
 /* screen-space picking: nearest visible star, else nearest visible thread */
@@ -135,23 +148,27 @@ function refreshHi(){hiTarget.fill(0);if(R.focus>=0)hiTarget[R.focus]=1;if(hover
 /* ── labels: the biggest visible voices, or the focused voice and its partners, never overlapping ── */
 const labels=document.getElementById('labels'),pool=[];
 function labelEl(k){while(pool.length<=k){const d=document.createElement('div');d.className='lab';labels.appendChild(d);pool.push(d);}return pool[k];}
-let labelFn=null;R.labelsFor=fn=>{labelFn=fn;};
+let labelFn=null,labelExtras=true;R.labelsFor=fn=>{labelFn=fn;};
+/* Play turns off the zoom-in extra names (they come and go with the glow) and gives its names a steady strength */
+R.setLabelExtras=on=>{labelExtras=!!on;};
 const camD=new Float32Array(N),cand=[...Array(N).keys()];
+/* a star counts as visible for labels when it is shown or, in Play, when it is hot */
+const vis=i=>U.uHeatOn.value?Math.max(alpha[i],Math.min(1,heatN[i])):alpha[i];
 function drawLabels(){const base=labelFn?labelFn(hoverH):byWords.slice(0,16);project();const placed=[];let k=0;
-  const zoom=HOME_R()/C.r,extra=Math.round(Math.min(48,Math.max(0,(zoom-1.15)*16))),seen=new Set(base.map(it=>it.i!==undefined?it.i:it));
+  const zoom=HOME_R()/C.r,extra=labelExtras?Math.round(Math.min(48,Math.max(0,(zoom-1.15)*16))):0,seen=new Set(base.map(it=>it.i!==undefined?it.i:it));
   for(let i=0;i<N;i++)camD[i]=camera.position.distanceTo(tmp.set(pos[i*3],pos[i*3+1],pos[i*3+2]));
   let list=base;
   if(extra){const lod=U.uLod.value,sc=i=>size[i]*szAt(camD[i])*(lod>.5?revealAt(rank[i],camD[i]):1);
-    const more=cand.filter(i=>!seen.has(i)&&alpha[i]>.35&&sz[i]<=1&&sx[i]>(innerWidth<900?8:insL+12)&&sy[i]>(insT||60)+8&&sx[i]<innerWidth-(innerWidth<900?8:insR+12)-60&&sy[i]<innerHeight-(insB||0)-12).sort((a,b)=>sc(b)-sc(a)).slice(0,extra*3);
+    const more=cand.filter(i=>!seen.has(i)&&vis(i)>.35&&sz[i]<=1&&sx[i]>(innerWidth<900?8:insL+12)&&sy[i]>(insT||60)+8&&sx[i]<innerWidth-(innerWidth<900?8:insR+12)-60&&sy[i]<innerHeight-(insB||0)-12).sort((a,b)=>sc(b)-sc(a)).slice(0,extra*3);
     list=base.concat(more.map(i=>({i,sm:1})));}
   const cap=26+extra;
-  for(const item of list){const i=item.i!==undefined?item.i:item;if(alpha[i]<.35||sz[i]>1)continue;
+  for(const item of list){const i=item.i!==undefined?item.i:item,op=item.op;if((op!==undefined?op<.02:vis(i)<.35)||sz[i]>1)continue;
     const x=sx[i],y=sy[i];if(x<-50||y<-30||x>innerWidth+50||y>innerHeight+30)continue;
     const dist=camD[i],off=Math.min(75,size[i]*U.uScale.value*szAt(dist))*.45+8;
     const name=V[i].n,w=name.length*8.4+16;let lx=x+off;if(lx+w>innerWidth-6)lx=x-off-w+10;if(lx<4)lx=4;const rect=[lx,y-9,lx+w,y+9];
     if(placed.some(r=>!(rect[2]<r[0]||rect[0]>r[2]||rect[3]<r[1]||rect[1]>r[3])))continue;placed.push(rect);
     const el=labelEl(k++);if(el.textContent!==name)el.textContent=name;
-    el.className='lab'+(item.hi?' hi':item.sm?' sm':i===byWords[0]||rank[i]<.012?' big':'');el.style.opacity=String(Math.min(1,alpha[i]*1.2)*Math.min(1,Math.max(0,U.uT.value-2.2)));
+    el.className='lab'+(item.hi?' hi':item.sm?' sm':i===byWords[0]||rank[i]<.012?' big':'');el.style.opacity=String((op!==undefined?op:Math.min(1,vis(i)*1.2))*Math.min(1,Math.max(0,U.uT.value-2.2)));
     el.style.transform=`translate(${lx.toFixed(1)}px,${(y-9).toFixed(1)}px)`;if(k>=cap)break;}
   for(let j=k;j<pool.length;j++)pool[j].style.opacity='0';}
 
@@ -161,17 +178,48 @@ R.setNodeTargets=a=>{nodeTarget.set(a);lodCheck();};
 R.setEdgeTargets=(a,raw)=>{for(let e=0;e<E;e++)edgeTarget[e]=raw?a[e]:a[e]*edgeBase[e];};
 R.setSizeOverride=a=>{sizeT.set(a||size0);overridden=!!a;lodCheck();};
 R.setFocus=i=>{R.focus=i;refreshHi();lodCheck();};
-R.setEdgeColorMode=m=>{ec.set(m==='sphere'?ecSph:ecRole);aEC.needsUpdate=true;};
+/* by sphere: each thread in its main sphere, or, with a sphere filter on (picked: a Set), in the picked sphere it
+   uses most, so a Celebration filter shows Celebration threads in Celebration's colour. Play keeps the main sphere. */
+const ecPick=new Float32Array(E*6);
+R.setEdgeColorMode=(m,picked)=>{if(m!=='sphere'){ec.set(ecRole);aEC.needsUpdate=true;return;}
+  if(!picked||!picked.size){ec.set(ecSph);aEC.needsUpdate=true;return;}
+  P.forEach((p,e)=>{const only=p.sph.map((x,k)=>picked.has(k)?x:0),j=sphArg(only);
+    if(j<0){ecPick.set(ecSph.subarray(e*6,e*6+6),e*6);return;}const c=new THREE.Color(SPH_COL[j]);ecPick.set([c.r,c.g,c.b,c.r,c.g,c.b],e*6);});
+  ec.set(ecPick);aEC.needsUpdate=true;};
 R.setPulseEdges=list=>{pulseEdges=list.slice(0,160);};
 R.onHover=fn=>{R._hover=fn;};R.onClick=fn=>{R._click=fn;};
 R.intro=()=>U.uT.value;
+/* ── Play mode hooks ── */
+let frameFn=null,renderHook=null;
+R.three={THREE,scene,camera,renderer,U};R.pos=pos;
+R.setPositions=a=>{pos.set(a||pos0);if(a){P.forEach((p,e)=>{for(let c=0;c<3;c++){ep[e*6+c]=pos[p.a*3+c];ep[e*6+3+c]=pos[p.b*3+c];}});}else ep.set(ep0);
+  ng.attributes.position.needsUpdate=true;eg.attributes.position.needsUpdate=true;};
+R.setHeat=(nh,eh)=>{if(nh)heatN.set(nh);else heatN.fill(0);if(eh){for(let e=0;e<E;e++)heatE[e*2]=heatE[e*2+1]=eh[e];}else heatE.fill(0);
+  U.uHeatOn.value=nh||eh?1:0;aHeatN.needsUpdate=true;aHeatE.needsUpdate=true;};
+R.setColourMode=m=>{col.set(m==='spheres'?colSph:colRole);ng.getAttribute('aColor').needsUpdate=true;
+  ec.set(m==='spheres'?ecSph:ecRole);aEC.needsUpdate=true;U.uHeatMode.value=m==='heat'?1:0;};
+R.setCamTarget=(t,r,fast)=>{camSoft=true;camFast=!!fast;T.t.set(t[0],t[1],t[2]);T.r=r;};
+R.setDrift=(on,speed)=>{drift=on?(speed||.035):0;};
+R.getOrbit=()=>({th:T.th,ph:T.ph});
+/* Play's camera drives the view directly (its own springs do the smoothing), so current and target agree */
+R.camState=()=>({t:[C.t.x,C.t.y,C.t.z],r:C.r,th:C.th,ph:C.ph});
+R.driveCamera=(t,r,th,ph)=>{camSoft=false;C.t.set(t[0],t[1],t[2]);T.t.copy(C.t);C.r=T.r=r;C.th=T.th=th;C.ph=T.ph=Math.min(2.9,Math.max(.25,ph));};
+R.setOrbit=(th,ph)=>{if(th!=null)T.th=th;if(ph!=null)T.ph=Math.min(2.6,Math.max(.45,ph));};
+R.onManualCamera=fn=>{R._manual=fn;};
+R.onFrame=fn=>{frameFn=fn;};
+R.setRenderHook=fn=>{renderHook=fn||null;};
+R.getLabelsFn=()=>labelFn;
 
 /* ── frame loop ── */
 let t0=performance.now(),last=t0,frame=0,raf=0;
 function tick(now){raf=requestAnimationFrame(tick);const dt=Math.min(.05,(now-last)/1000);last=now;frame++;
   U.uT.value=(now-t0)/1000;U.uE.value=Math.min(1,Math.max(0,(U.uT.value-1.4)/1.6));U.uO.value=Math.min(1,Math.max(0,(U.uT.value-2.8)/.8))*.85;
-  if(now-lastInteract>7000&&R.focus<0&&!ptrs.size)T.th+=dt*.035;
-  const k=1-Math.pow(.0015,dt);U.uLod.value+=(lodT-U.uLod.value)*Math.min(1,dt*3);C.th+=(T.th-C.th)*k;C.ph+=(T.ph-C.ph)*k;C.r+=(T.r-C.r)*k;C.t.lerp(T.t,k);place();
+  if(drift)T.th+=dt*drift;else if(now-lastInteract>7000&&R.focus<0&&!ptrs.size)T.th+=dt*.035;
+  if(frameFn)frameFn(dt,now/1000);
+  /* pulling out eases more slowly than pushing in, so a zoom out feels like taking a breath */
+  /* camFast: Play needs to catch up with an exchange that left the screen, so no slow breath out */
+  const k=1-Math.pow(.0015,dt),kr=camSoft&&T.r>C.r?1-Math.pow(camFast?.004:.05,dt):k;U.uLod.value+=(lodT-U.uLod.value)*Math.min(1,dt*3);/* in Play the camera turns slowly (about 2 s), so a new angle never whips */
+  const kth=camSoft?1-Math.pow(.12,dt):k;C.th+=(T.th-C.th)*kth;C.ph+=(T.ph-C.ph)*kth;C.r+=(T.r-C.r)*kr;C.t.lerp(T.t,camSoft?kr:k);place();
   const offT=innerWidth<900?0:((insL+(innerWidth-insR))/2-innerWidth/2),offYT=insB?((insT+(innerHeight-insB))/2-innerHeight/2):0;
   if(Math.abs(offT-offCur)>.3||Math.abs(offYT-offYCur)>.3){offCur+=(offT-offCur)*k;offYCur+=(offYT-offYCur)*k;camera.setViewOffset(innerWidth,innerHeight,-offCur,-offYCur,innerWidth,innerHeight);}
   const ka=Math.min(1,dt*6);let ch=false;
@@ -183,12 +231,12 @@ function tick(now){raf=requestAnimationFrame(tick);const dt=Math.min(.05,(now-la
     const v=edgeCur[e]+(tg-edgeCur[e])*ka;if(Math.abs(v-edgeCur[e])>1e-4){ce=true;edgeCur[e]=v;ea[e*2]=ea[e*2+1]=v;}}
   if(ce)aEA.needsUpdate=true;
   for(let q=0;q<PN;q++){const e=q<pulseEdges.length*3?pulseEdges[q%pulseEdges.length]:undefined;if(e===undefined){pp[q*3]=pp[q*3+1]=pp[q*3+2]=99;continue;}
-    const p=P[e],u=((U.uT.value*.16+rnd(q+5))%1),a=V[p.a].p,b=V[p.b].p,o=edgeCur[e]>.05?1:0;
-    for(let c=0;c<3;c++)pp[q*3+c]=o?a[c]+(b[c]-a[c])*u:99;}
+    const p=P[e],u=((U.uT.value*.16+rnd(q+5))%1),o=edgeCur[e]>.05?1:0;
+    for(let c=0;c<3;c++)pp[q*3+c]=o?pos[p.a*3+c]+(pos[p.b*3+c]-pos[p.a*3+c])*u:99;}
   pg.attributes.position.needsUpdate=true;
   if(mouse&&!ptrs.size&&frame%2===0)setHover(pick(mouse.x,mouse.y));
   if(frame%2===0)drawLabels();
-  renderer.render(scene,camera);}
+  if(renderHook)renderHook(renderer,scene,camera);else renderer.render(scene,camera);}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(raf);raf=0;}else if(!raf){last=performance.now();raf=requestAnimationFrame(tick);}});
 raf=requestAnimationFrame(tick);
 })();

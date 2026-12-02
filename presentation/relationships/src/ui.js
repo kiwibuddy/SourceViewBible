@@ -13,6 +13,9 @@ const NATS=['Divine','Human','Angelic','Demonic','Other'];
 const MINW=[0,10,50,100,500,1000,5000];
 const NT0=B.findIndex(b=>b.t===1||b.t==='1');
 const argmax=a=>{let j=-1,m=0;a.forEach((x,k)=>{if(x>m){m=x;j=k;}});return j;};
+/* Sphere filter: a voice or thread counts for every sphere any of its words is tagged with, so one conversation can
+   be both Family and Education. (Counting only its largest sphere left Communication and Celebration almost empty.) */
+const leans=(a,set)=>{for(const j of set)if(a[j]>0)return true;return false;};
 
 /* adjacency and lookups */
 const adj=V.map(()=>[]);P.forEach((p,e)=>{adj[p.a].push(e);adj[p.b].push(e);});
@@ -36,12 +39,12 @@ function apply(push=true){
   V.forEach((v,i)=>{let ok=st.roles.has(v.r)&&st.g.has(v.g)&&v.nat.some(n=>st.nat.has(n))&&v.w>=MINW[st.min];
     if(ok&&st.voc.size)ok=v.voc.some(x=>st.voc.has(x));
     if(ok&&!fullEra)ok=v.era.some(x=>x>=st.era[0]&&x<=st.era[1]);
-    if(ok&&st.sph.size){const j=argmax(v.sph);ok=j>=0&&st.sph.has(j);}
+    if(ok&&st.sph.size)ok=leans(v.sph,st.sph);
     if(ok&&bs){ok=false;for(const b of vBooks[i])if(bs.has(b)){ok=true;break;}}
     okV[i]=ok?1:0;});
   /* a thread shows when either voice matches, so "Women" shows every conversation a woman is part of; partners stay lit but dimmer */
   const partner=new Uint8Array(V.length);
-  P.forEach((p,e)=>{let ok=okV[p.a]||okV[p.b];if(ok&&bs)ok=p.books.some(b=>bs.has(b));if(ok&&st.sph.size)ok=st.sph.has(argmax(p.sph));okE[e]=ok?1:0;
+  P.forEach((p,e)=>{let ok=okV[p.a]||okV[p.b];if(ok&&bs)ok=p.books.some(b=>bs.has(b));if(ok&&st.sph.size)ok=leans(p.sph,st.sph);okE[e]=ok?1:0;
     if(ok){if(!okV[p.a])partner[p.a]=1;if(!okV[p.b])partner[p.b]=1;}});
   const f=st.focus,inF=new Uint8Array(V.length);if(f>=0){inF[f]=1;adj[f].forEach(e=>{inF[other(e,f)]=1;});}
   const nt=new Float32Array(V.length),et=new Float32Array(P.length);
@@ -53,7 +56,7 @@ function apply(push=true){
     V.forEach((v,i)=>{const c=WD.cnt[i],h=WD.heard[i];nt[i]=okV[i]?(c>0?1:h>0?.4:.02):(c>0?.14:.01);if(i===f)nt[i]=1;sizes[i]=c>0?8+52*Math.sqrt(c/WD.maxCnt):h>0?6:4;});
     P.forEach((p,e)=>{const c=WD.pc.get(e)||0;et[e]=c&&(okV[p.a]||okV[p.b])?.3+.7*Math.sqrt(c/WD.maxPc):0;});
     pulse=[...WD.pc.keys()].filter(e=>et[e]>0).sort((a,b)=>WD.pc.get(b)-WD.pc.get(a));}
-  if(S.setNodeTargets){S.setNodeTargets(nt);S.setEdgeTargets(et,raw);if(S.setSizeOverride)S.setSizeOverride(sizes);S.setFocus(f);S.setEdgeColorMode(st.sc?'sphere':'role');
+  if(S.setNodeTargets){S.setNodeTargets(nt);S.setEdgeTargets(et,raw);if(S.setSizeOverride)S.setSizeOverride(sizes);S.setFocus(f);S.setEdgeColorMode(st.sc?'sphere':'role',st.sph);
     S.setPulseEdges(pulse||P.map((p,e)=>e).filter(e=>f>=0?(P[e].a===f||P[e].b===f):okE[e]).sort((a,b)=>pw(b)-pw(a)));}
   let nv=0,ne=0,nw=0;V.forEach((v,i)=>{if(okV[i]){nv++;nw+=v.w;}});okE.forEach(x=>ne+=x);
   if(WD){let vs=0,es=0;V.forEach((v,i)=>{if(okV[i]&&WD.cnt[i]>0)vs++;});WD.pc.forEach((c,e)=>{if(et[e]>0)es++;});
@@ -137,10 +140,12 @@ function search(){const q=norm($('#search').value);const box=$('#results');if(!q
       const exactVoice=hits.length&&hits[0].t==='v'&&norm(hits[0].n)===q,at=wh.length&&wh[0].exact?(exactVoice?1:0):Math.min(2,hits.length);
       hits.splice(at,0,...wh);hits=hits.slice(0,9);}
     else loadWords().then(()=>{if(norm($('#search').value)===q)search();}).catch(()=>{});}
-  box.innerHTML=hits.length?hits.map((h,k)=>h.t==='w'?`<button class="res${k===sel?' sel':''}" data-k="${k}"><span class="kind">Word</span><span class="nm read">${esc(h.f)}</span><span class="meta">${fmt(h.n)} times</span></button>`:h.t==='v'?`<button class="res${k===sel?' sel':''}" data-k="${k}"><span class="dot" style="color:${RC[V[h.i].r]}"></span><span class="nm">${esc(h.n)}</span><span class="meta">${hits.filter(x=>x.t==='v'&&x.n===h.n).length>1?esc(whereOf(h.i))+' · ':''}${V[h.i].w?fmt(V[h.i].w)+' words':'spoken to '+V[h.i].heard+'×'}</span></button>`
+  if(window.REL_PLAY&&REL_PLAY.hits){const ph=REL_PLAY.hits(q);if(ph.length)hits=hits.slice(0,9-ph.length).concat(ph);}
+  box.innerHTML=hits.length?hits.map((h,k)=>h.t==='play'?`<button class="res${k===sel?' sel':''}" data-k="${k}"><span class="kind">Play</span><span class="nm">${esc(h.n)}</span><span class="meta">${fmt(h.c)} conversations</span></button>`:h.t==='w'?`<button class="res${k===sel?' sel':''}" data-k="${k}"><span class="kind">Word</span><span class="nm read">${esc(h.f)}</span><span class="meta">${fmt(h.n)} times</span></button>`:h.t==='v'?`<button class="res${k===sel?' sel':''}" data-k="${k}"><span class="dot" style="color:${RC[V[h.i].r]}"></span><span class="nm">${esc(h.n)}</span><span class="meta">${hits.filter(x=>x.t==='v'&&x.n===h.n).length>1?esc(whereOf(h.i))+' · ':''}${V[h.i].w?fmt(V[h.i].w)+' words':'spoken to '+V[h.i].heard+'×'}</span></button>`
     :`<button class="res${k===sel?' sel':''}" data-k="${k}"><span class="kind">${h.t==='voc'?'Vocation':'Book'}</span><span class="nm">${esc(h.n)}</span><span class="meta">filter</span></button>`).join(''):'<div class="res"><span class="meta">No voice matches. Try a shorter name.</span></div>';
   box.classList.add('open');}
 function choose(h){if(!h)return;$('#results').classList.remove('open');$('#search').value='';$('#search').blur();
+  if(h.t==='play'){if(!REL_PLAY.start(h.scope,{paused:true}))REL_PLAY.openPicker();return;}
   if(h.t==='w'){enterWord([h.f],true,h.f);}else if(h.t==='v'){openVoice(h.i);}else if(h.t==='voc'){st.voc=new Set([h.i]);renderFilters();apply();$('#rail').classList.remove('closed');}
   else{st.books=new Set([h.i]);st.test='all';renderFilters();apply();$('#rail').classList.remove('closed');}}
 $('#search').addEventListener('input',search);
@@ -187,7 +192,7 @@ function wordList(ids,val,mx){return `<div class="plist">${ids.map(i=>`<button c
 function openWord(showAll=false){if(!WD)return;const I=wordIndex();openState={t:'w'};
   const cands=I.W.words.filter(w=>w[0].startsWith(WD.base)).slice(0,12),t=Math.max(1,WD.total),r=WD.role;
   const top=WD.top.slice(0,12),hearers=V.map((v,i)=>i).filter(i=>WD.heard[i]>0).sort((a,b)=>WD.heard[b]-WD.heard[a]).slice(0,8);
-  const women=WD.top.filter(i=>V[i].g==='F'),pairs=[...WD.pc.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8),sj=argmax(WD.sph),sphT=Math.max(1,WD.sph.reduce((a,b)=>a+b,0));
+  const women=WD.top.filter(i=>V[i].g==='F'),pairs=[...WD.pc.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8),sj=window.SPHERES_LOGIC.main(D,WD.sph),sphT=Math.max(1,WD.sph.reduce((a,b)=>a+b,0));
   const ins=[];if(top[0]!==undefined)ins.push(`${V[top[0]].n} says it most: ${fmt(WD.cnt[top[0]])} times (${Math.round(100*WD.cnt[top[0]]/t)}%)`);
   // the red (God) colour is several voices (God, Jesus…): name them so the figure matches the list below
   const dv=[...WD.div.entries()].sort((a,b)=>b[1]-a[1]),dn=dv.map(([i,n])=>`${V[i].n} ${fmt(n)}`);
@@ -207,7 +212,7 @@ function openWord(showAll=false){if(!WD)return;const I=wordIndex();openState={t:
     ${hearers.length?`<div class="sec"><h5>Who hears it <em>times</em></h5>${wordList(hearers,WD.heard,WD.heard[hearers[0]])}</div>`:''}
     <div class="sec"><h5>Who is speaking</h5>${seg(roles,t)}</div>
     ${WD.gen.F+WD.gen.M+WD.gen.U?`<div class="sec"><h5>Women and men <em>of the speakers</em></h5>${seg(gens,gt)}</div>`:''}
-    <div class="sec"><h5>Spheres of life <em>mix of sphere tags on its uses</em></h5>${sphBar(WD.sph)}</div>
+    <div class="sec"><h5>Spheres of life <em>share of its uses</em></h5>${sphBar(WD.sph,WD.total)}</div>
     <div class="sec"><h5>Where it appears</h5>${bookStrip([...WD.books.entries()],'#F2EAE0')}</div>
     ${pairs.length?`<div class="sec"><h5>Said from one to another</h5><div class="plist">${pairs.map(([e,n])=>{const p=P[e];return `<button class="pr" data-pair="${e}"><span class="nm"><span style="color:${RC[V[p.a].r]}">${esc(V[p.a].n)}</span>&nbsp;⇄&nbsp;<span style="color:${RC[V[p.b].r]}">${esc(V[p.b].n)}</span></span><span class="ct">${n}</span></button>`;}).join('')}</div></div>`:''}
     <div class="sec"><h5>Every time it appears <em>tap to read the verse</em></h5>${occHTML(WD.occ,showAll?1e9:60)}</div>
@@ -226,7 +231,7 @@ const tip=$('#tip');
 if(S.onHover)S.onHover((h,m)=>{if(!h||!m){tip.classList.remove('on');return;}
   if(h.t==='v'){const v=V[h.i],top=adj[h.i].slice().sort((a,b)=>pw(b)-pw(a))[0];
     tip.innerHTML=`<b style="color:${RC[v.r]}">${esc(v.n)}</b>${R1[v.r]} · ${v.w?fmt(v.w)+' words':'spoken to '+v.heard+' times'}${top!==undefined?`<br><em>Most with ${esc(V[other(top,h.i)].n)} (${pw(top)})</em>`:''}`;}
-  else{const p=P[h.i],j=argmax(p.sph);tip.innerHTML=`<b>${esc(V[p.a].n)} ⇄ ${esc(V[p.b].n)}</b>${p.ab+p.ba} speeches · ${fmt(p.wab+p.wba)} words${j>=0?`<br><em>Mostly ${SPHN[j].toLowerCase()}</em>`:''}`;}
+  else{const p=P[h.i],j=window.SPHERES_LOGIC.main(D,p.sph),pw=p.wab+p.wba;tip.innerHTML=`<b>${esc(V[p.a].n)} ⇄ ${esc(V[p.b].n)}</b>${p.ab+p.ba} speeches · ${fmt(pw)} words${j>=0?`<br><em>Most tagged: ${SPHN[j].toLowerCase()} (${Math.round(100*Math.min(1,p.sph[j]/Math.max(1,pw)))}% of words)</em>`:''}`;}
   const x=Math.min(innerWidth-300,m.x+16),y=Math.min(innerHeight-90,m.y+16);tip.style.transform=`translate(${x}px,${y}px)`;tip.classList.add('on');});
 if(S.onClick)S.onClick(h=>{if(!h){if(mobile()&&panel.classList.contains('open'))closePanel();return;}if(h.t==='v')openVoice(h.i);else openPair(h.i);});
 
@@ -424,27 +429,34 @@ function egoSVG(i,list){const c=RC[V[i].r],n=list.length;if(!n)return '';const m
   list.forEach((e,k)=>{const j=other(e,i),a=(k/n)*Math.PI*2-Math.PI/2,x=100+78*Math.cos(a),y=100+78*Math.sin(a),r=4+7*Math.sqrt((V[j].w||1)/Math.max(1,V[i].w,V[j].w));
     s+=`<circle cx="${x}" cy="${y}" r="${Math.min(11,r)}" fill="${RC[V[j].r]}" style="cursor:pointer" data-pair="${e}"><title>${esc(V[j].n)}: ${pw(e)} speeches</title></circle>`;});
   return `<svg viewBox="0 0 200 200" width="200" height="200"><style>@keyframes dash{to{stroke-dashoffset:0}}</style>${s}<circle cx="100" cy="100" r="15" fill="${c}"/><circle cx="100" cy="100" r="24" fill="none" stroke="${c}" stroke-opacity=".35"/></svg>`;}
-function sphBar(sph){const t=sph.reduce((a,b)=>a+b,0);if(!t)return '<div class="empty">No sphere tags on these words.</div>';
-  return `<div class="sphbar">${sph.map((x,k)=>x?`<span style="flex:${x};background:${SPHC[k]}" title="${SPHN[k]} ${Math.round(100*x/t)}%"></span>`:'').join('')}</div>
-    <div class="sphkey">${sph.map((x,k)=>x?[x,k]:null).filter(Boolean).sort((a,b)=>b[0]-a[0]).map(([x,k])=>`<span><i style="background:${SPHC[k]}"></i>${SPHN[k]} ${Math.round(100*x/t)}%</span>`).join('')}</div>`;}
+/* each sphere's share of the words (or uses): one bar per sphere, out of the same total as the rose and the insight
+   lines. The research tags phrases and a phrase can touch several spheres, so the shares overlap and can add past 100%. */
+function sphBar(sph,words){if(!sph.some(x=>x>0))return '<div class="empty">No sphere tags on these words.</div>';
+  const sh=window.SPHERES_LOGIC.share(sph,words),ord=sh.map((x,k)=>[x,k]).filter(([x])=>x>0).sort((a,b)=>b[0]-a[0]);
+  return `<div class="sphrows">${ord.map(([x,k])=>`<div class="sphrow"><span class="l">${SPHN[k]}</span><span class="b"><i style="width:${(100*x).toFixed(1)}%;background:${SPHC[k]}"></i></span><span class="v">${Math.max(1,Math.round(100*x))}%</span></div>`).join('')}</div>
+    <p class="hint-s">Share of words touching each sphere. A phrase can speak to several spheres, so these add up to more than 100%.</p>`;}
 
 /* ── voice panel ── */
 function openVoice(i,fly=true){const v=V[i],c=RC[v.r];openState={t:'v',i};focus(i,fly);
   const eras=v.era.length?(v.era.length>1?`${EV[v.era[0]].label} – ${EV[v.era[v.era.length-1]].label}`:EV[v.era[0]].label):'';
-  const tags=[G1[v.g],...v.nat,...v.voc.map(x=>D.vocations[x]),eras,v.books.length?`Speaks in ${v.books.length} book${v.books.length>1?'s':''}`:''].filter(Boolean);
+  const tags=[G1[v.g],...v.nat,...v.voc.map(x=>D.vocations[x]),eras].filter(Boolean);
+  /* every book they speak in, by name and in Bible order (a voice that never speaks: the books where they're spoken to) */
+  const heardIn=v.books.length?[]:[...vBooks[i]].sort((x,y)=>x-y),bl=v.books.length?v.books:heardIn.map(b=>[b,0]);
+  const booksHTML=bl.length?`<div class="vbooks"><b>${v.books.length?'Speaks in':'Spoken to in'} ${bl.length} book${bl.length>1?'s':''}</b>${bl.map(([b,w])=>`<span${w?` title="${fmt(w)} words"`:''}>${esc(B[b].n)}</span>`).join(' <i>·</i> ')}</div>`:'';
   const partners=adj[i].slice().sort((a,b)=>pw(b)-pw(a)),top=partners.slice(0,12),mx=Math.max(1,...top.map(pw));
   const plist=top.map(e=>{const j=other(e,i),p=P[e],out=p.a===i?p.ab:p.ba,inn=p.a===i?p.ba:p.ab;
     return `<button class="pr" data-pair="${e}"><span class="nm" style="color:${RC[V[j].r]}"><i></i><span style="color:#EEF3EF">${esc(V[j].n)}</span></span><span class="ct">${out}→ ←${inn}</span>
       <span class="bars"><span style="width:${out/mx*100}%;background:${c}"></span><span style="width:${inn/mx*100}%;background:${RC[V[j].r]};opacity:.6"></span></span></button>`;}).join('');
   const devs=(v.dev||[]).map(d=>D.devotions[d]).filter((d,k,a)=>a.findIndex(x=>x.id===d.id)===k).slice(0,8),dk=devs.length?vlist(devList(devs)):'';
   const html=`<div class="p-kicker" style="--c:${c}"><i></i>${R1[v.r]}${v.rank?` · #${v.rank} by words`:''}</div>
-    <h2 class="p-name${v.n.length>22?' sm':''}">${esc(v.n)}</h2><div class="tags">${tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>
+    <h2 class="p-name${v.n.length>22?' sm':''}">${esc(v.n)}</h2><div class="tags">${tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>${booksHTML}
     ${statHTML([[v.w,'words spoken'],[v.sp,'speeches'],[v.heard,'times spoken to'],[adj[i].length,'conversation partners']])}
+    ${window.REL_PLAY&&REL_PLAY.canPlay({t:'voice',v:i})?`<div class="playrow"><button class="btn play-link" data-play="voice:${i}">▶ Play their conversations</button></div>`:''}
     ${WD?wordSectionVoice(i):''}
     ${v.ins.length?`<div class="ins${WD?' sec':''}" style="--c:${c}">${v.ins.map(t=>`<div class="in">${esc(t)}</div>`).join('')}</div>`:''}
     ${top.length?`<div class="sec"><h5>Who they spoke with <em>speeches out → ← in</em></h5><div class="two"><div>${egoSVG(i,top)}</div><div class="plist">${plist}</div></div></div>`:''}
     ${v.w?`<div class="sec"><h5>Signature words</h5>${cloudHTML(v.cloud,c)}</div>
-    <div class="sec"><h5>Sphere fingerprint <em>words touching each sphere</em></h5><div class="two"><div>${roseSVG(v.sph,v.w,c)}</div><div>${sphBar(v.sph)}</div></div></div>
+    <div class="sec"><h5>Sphere fingerprint <em>share of their words touching each sphere</em></h5><div class="two"><div>${roseSVG(v.sph,v.w,c)}</div><div>${sphBar(v.sph,v.w)}</div></div></div>
     <div class="sec"><h5>Where they speak</h5>${bookStrip(v.books,c)}</div>
     <div class="sec"><h5>First words</h5>${quote(v.first,c,'First heard')}</div>
     ${v.longest!==v.first?`<div class="sec"><h5>Longest speech</h5>${quote(v.longest,c,'Longest')}</div>`:''}`
@@ -464,11 +476,12 @@ function openPair(e,showAll=false){const p=P[e],A=V[p.a],Bv=V[p.b],ca=RC[A.r],cb
     <div class="duo"><div class="who" style="--c:${ca}"><small>${R1[A.r]}</small><button data-voice="${p.a}"><b>${esc(A.n)}</b></button></div><div class="arr">⇄</div>
       <div class="who" style="--c:${cb}"><small>${R1[Bv.r]}</small><button data-voice="${p.b}"><b>${esc(Bv.n)}</b></button></div></div>
     ${statHTML([[p.ab,`${A.n.split(' ')[0]} → ${Bv.n.split(' ')[0]}`],[p.ba,`${Bv.n.split(' ')[0]} → ${A.n.split(' ')[0]}`],[p.wab+p.wba,'words between them'],[p.books.length,'books']])}
+    ${window.REL_PLAY&&REL_PLAY.canPlay({t:'pair',v:p.a,w:p.b})?`<div class="playrow"><button class="btn play-link" data-play="pair:${p.a}.${p.b}">▶ Play their conversations</button></div>`:''}
     <div class="sec"><h5>Who does the talking</h5><div class="balance"><span style="flex:${p.wab||0.001};background:${ca}"></span><span style="flex:${p.wba||0.001};background:${cb}"></span></div>
       <div class="blab"><span>${esc(A.n)} ${Math.round(100*p.wab/tot)}%</span><span>${esc(Bv.n)} ${Math.round(100*p.wba/tot)}%</span></div></div>
     ${WD?wordSectionPair(e):''}
     ${p.ins.length?`<div class="ins sec" style="--c:${ca}">${p.ins.map(t=>`<div class="in">${esc(t)}</div>`).join('')}</div>`:''}
-    <div class="sec"><h5>Spheres of life in this relationship <em>mix of sphere tags</em></h5>${sphBar(p.sph)}</div>
+    <div class="sec"><h5>Spheres of life in this relationship <em>share of their words</em></h5>${sphBar(p.sph,p.wab+p.wba)}</div>
     <div class="sec"><h5>Words that define it</h5>${cloudHTML(p.cloud,ca)}</div>
     <div class="sec"><h5>The conversation <em>${p.spans.length} speeches, in Bible order</em></h5><div class="tl">${tl}
       ${!showAll&&p.spans.length>36?`<button class="btn more" data-more="${e}">Show all ${p.spans.length}</button>`:''}</div></div>
@@ -504,6 +517,10 @@ $('#about-body').innerHTML=`<h3>What you're looking at</h3><p>Every voice in the
 $('#btn-about').onclick=()=>{const a=$('#about');a.style.display=a.style.display==='flex'?'none':'flex';};
 
 /* ── links: #v=<id> or #p=<idA>.<idB>, plus filters ── */
+/* the current filters as link parameters (Play's Share adds them so the shared run plays the same) */
+function filterQuery(){const q=new URLSearchParams(),f0=fresh(),ser=(k,s)=>{const a=[...s].sort().join(',');if(a!==[...f0[k]].sort().join(','))q.set(k,a||'none');};
+  ['roles','g','nat','sph','books','voc'].forEach(k=>ser(k,st[k]));if(st.test!=='all')q.set('test',st.test);if(st.era[0]||st.era[1]!==EV.length-1)q.set('era',st.era.join('-'));if(st.min)q.set('min',st.min);
+  return q.toString();}
 function writeHash(){const q=new URLSearchParams();if(openState&&openState.t==='v')q.set('v',V[openState.i].id);else if(openState&&openState.t==='e')q.set('p',V[P[openState.i].a].id+'.'+V[P[openState.i].b].id);
   else if(st.focus>=0)q.set('f',V[st.focus].id);
   const f0=fresh();const ser=(k,s)=>{const a=[...s].sort().join(',');if(a!==[...f0[k]].sort().join(','))q.set(k,a||'none');};
@@ -515,7 +532,7 @@ function readHash(){const q=new URLSearchParams(location.hash.slice(1));const nu
   return q;}
 
 /* ── keys ── */
-document.addEventListener('keydown',e=>{const typing=/INPUT|TEXTAREA/.test(document.activeElement.tagName);
+document.addEventListener('keydown',e=>{if(window.REL_PLAY&&REL_PLAY.active())return;const typing=/INPUT|TEXTAREA/.test(document.activeElement.tagName);
   if(vidEl.classList.contains('open')){if(e.key==='Escape'){e.preventDefault();if(vidIsFull())vidFull(false);else closeVideo();}return;}
   if(vEl.classList.contains('open')){if(e.key==='Escape'){e.preventDefault();closeVerse();}else if(e.key==='ArrowLeft')vStep(-1);else if(e.key==='ArrowRight')vStep(1);return;}
   if(e.key==='/'&&!typing){e.preventDefault();$('#search').focus();return;}
@@ -526,6 +543,12 @@ document.addEventListener('keydown',e=>{const typing=/INPUT|TEXTAREA/.test(docum
   if(e.key==='l'||e.key==='L')$('#btn-list').click();
   if((e.key==='e'||e.key==='E')&&panel.classList.contains('open'))expBtn.click();});
 $('#btn-full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{});};
+
+/* ── bridge for Play mode (play-ui.js): filter state, apply, and "Explore" leaving the played cast lit ── */
+function showCast(mask){const nt=new Float32Array(V.length),et=new Float32Array(P.length),pulse=[];
+  V.forEach((v,i)=>{nt[i]=mask[i]?1:.03;});P.forEach((p,e)=>{if(mask[p.a]&&mask[p.b]){et[e]=1;pulse.push(e);}});
+  if(S.setNodeTargets){S.setFocus(-1);S.setNodeTargets(nt);S.setEdgeTargets(et);S.setPulseEdges(pulse.sort((a,b)=>pw(b)-pw(a)));}}
+window.REL_UI={filterQuery,get st(){return st;},okV,okE,apply,closePanel,showCast,writeHash,readHash,bookScope};
 
 /* ── start ── */
 $('#intro-sub').textContent=`${fmt(M.speakers)} speakers · ${fmt(M.pairs)} relationships · ${fmt(M.speeches)} speeches`;

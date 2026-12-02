@@ -10,6 +10,7 @@
     <div id="results" class="glass" role="listbox"></div>
   </div>
   <div class="tb">
+    <button class="tbtn" id="btn-play" title="Play the conversations (P)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg><span class="lbl">Play</span></button>
     <button class="tbtn" id="btn-list" title="List view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span class="lbl">List</span></button>
     <button class="tbtn" id="btn-about" title="How this was made"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg><span class="lbl">About</span></button>
     <button class="tbtn" id="btn-full" title="Full screen (F)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
@@ -56,6 +57,34 @@
     <div class="vidframe" id="vidframe"></div>
     <footer class="vidfoot"><span>Full screen keeps the ✕ on screen · Esc or Back also closes</span><a id="vidyt" target="_blank" rel="noopener">Open on YouTube ↗</a></footer>
   </section>
+</div>
+<section id="play-picker" class="glass" role="dialog" aria-modal="true" aria-labelledby="pp-ttl">
+  <header><div><span id="pp-ttl">Play the conversations</span><small>Every conversation as it happens: a book, a story, several at once, or a reading plan</small></div><button class="tbtn" data-ppclose>Close ✕</button></header>
+  <div class="pp-big"></div>
+  <div class="pp-bar"><div class="pp-tabs"><button data-tab="book" class="on">Books</button><button data-tab="story">Stories</button><button data-tab="plan">Plans</button></div><input id="pp-q" type="search" autocomplete="off" placeholder="Search books and stories" aria-label="Search"><button id="pp-multi" class="pp-tog" aria-pressed="false">Select several</button></div>
+  <div class="pp-list" id="pp-list"></div>
+  <div id="pp-selbar"><span></span><button class="btn" data-selclear>Clear</button><button class="btn pri" data-selplay>▶ Play selection</button></div>
+  <footer id="pp-note"></footer>
+</section>
+<div id="cinema" aria-hidden="true">
+  <div id="cine-title"><h2></h2><p></p></div>
+  <div id="cine-head"><small></small><b></b></div>
+  <div id="cine-cap" aria-live="polite"><div class="of"></div><div class="story"></div><div class="who"></div><div class="ref"></div><div class="ex"></div><div class="cred">NLT © Tyndale House Foundation</div></div>
+  <div id="cine-start" class="glass"><h3></h3><p></p><button id="cine-big" aria-label="Play (Space)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></button><small>Press Space or Enter to play</small></div>
+  <button id="cine-auto" class="glass">Auto camera</button>
+  <button id="cine-cog" class="glass" aria-label="Play settings (,)" title="Settings (,)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+  <div id="cine-cogp" class="glass" role="dialog" aria-label="Play settings"></div>
+  <div id="cine-bar" class="glass">
+    <div class="row">
+      <button id="cb-play" aria-label="Play or pause (Space)">▶</button>
+      <button id="cb-prev" aria-label="Previous speech (←)">‹</button><button id="cb-next" aria-label="Next speech (→)">›</button>
+      <button id="cb-speed" aria-label="Speed (↑ ↓)">1×</button>
+      <span id="cb-now"></span>
+      <button id="cb-exit" aria-label="Leave Play (Esc)">✕</button>
+    </div>
+    <div id="cb-track"><canvas id="cb-density"></canvas><div id="cb-ticks"></div><div id="cb-head"></div></div>
+  </div>
+  <div id="cine-end" class="glass"><h3></h3><p>in Bible order</p><div class="btns"><button class="btn pri" data-end="again">Play again</button><button class="btn" data-end="choose">Choose another</button><button class="btn" data-end="explore">Explore</button><button class="btn" data-end="share">Share</button></div></div>
 </div>
 <section id="sheet" class="glass"><header><span>Voices in view</span><button class="tbtn" data-close>Close ✕</button></header><div class="scroll" id="sheet-body"></div></section>
 <section id="about" class="glass" style="position:fixed;inset:84px 16px 16px auto;width:min(620px,calc(100vw - 32px));z-index:13;border-radius:20px;display:none;flex-direction:column;overflow:hidden">
