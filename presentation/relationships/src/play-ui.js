@@ -130,7 +130,8 @@ function drive(dt,t){if(!S.cs)camInit();const cs=S.cs,spb=1/(S.factor*C.SPEEDS[S
      under way; slower runs rest on a home shot sized to the conversations and take short trips out to far voices */
   const rate=S.n/Math.max(1e-6,S.starts[S.n]*spb),fast=S.fastCam=rate>20;
   S.thT+=.045*dt;S.thA=(S.thA??S.thT)+.045*dt;   /* a slow, steady orbit keeps the depth alive; thA is where that orbit alone would be */
-  if(S.phase==='intro'||S.phase==='end'||S.gathered){
+  /* gathered or not, the camera follows the conversations; only the opening and the end frame the whole cast */
+  if(S.phase==='intro'||S.phase==='end'){
     const pts=S.phase==='end'?V.map((v,i)=>i).filter(i=>S.mem.fired[i]).map(pointOf):[...S.cast].map(pointOf);
     tgt=frameFor(pts.length?pts:[...S.cast].map(pointOf));S.phT=1.25;}
   else if(fast){const p=DR.plan(D,S.idx,S.starts,S.tBase,spb,R.pos,safeView(),cs.th.x,cs.ph.x,{lead:1.8,trail:1.2,minDist:.5,maxDist:R.HOME_R()*1.3,crowd:14,quantile:.85,mustN:2});
@@ -164,9 +165,10 @@ function drive(dt,t){if(!S.cs)camInit();const cs=S.cs,spb=1/(S.factor*C.SPEEDS[S
         if(cur.length>1&&h.k!==S.pairK&&t-(S.turnT||-9)>2.5){S.pairK=h.k;S.turnT=t;const b=DR.broadsideTheta(cur[0],cur[1],S.thT);S.thT+=(b-S.thT)*.5;}}
       S.phT=1.28+.1*Math.sin(t*.09)-(trip?.12:0);}}
   S.thT=Math.max(S.thA-Math.PI/2,Math.min(S.thA+Math.PI/2,S.thT));   /* never more than half a turn either side of the slow orbit */
+  if(S.phase==='play')tgt={t:tgt.t,r:tgt.r*.95};   /* a touch closer than a snug fit */
   /* smooth the zoom target itself before the camera follows: up within a quarter second, down over about a second and a
      half, so a run of small changes reads as one steady move instead of a flutter */
-  if(!S.fastCam&&S.phase==='play'&&!S.gathered){if(S.rS===undefined||S.rS===null)S.rS=tgt.r;
+  if(!S.fastCam&&S.phase==='play'){if(S.rS===undefined||S.rS===null)S.rS=tgt.r;
     S.rS+=(tgt.r-S.rS)*(1-Math.exp(-dt/(tgt.r>S.rS?.2:1.5)));
     /* the centre too: the home shot's median can hop from speech to speech, so glide it over about half a second */
     if(!S.cS)S.cS=tgt.t.slice();const kc=1-Math.exp(-dt/.5);for(let a=0;a<3;a++)S.cS[a]+=(tgt.t[a]-S.cS[a])*kc;
@@ -193,12 +195,25 @@ function syncBar(){if(!S)return;const n=S.n,k=Math.max(0,S.cur);
   const key=S.cur+'|'+S.phase;if(key!==S.barKey){S.barKey=key;
     $('#cb-now').textContent=S.cur>=0?(()=>{const c=C.caption(D,S.idx[S.cur],2);return `${c.ref} · ${c.who}`;})():`${C.scopeTitle(D,S.scope)} · ${C.orderLabel(D,S.scope)}`;}
   const fr=n>0?Math.min(1,S.tBase/S.starts[n]):0;$('#cb-head').style.left=(fr*100).toFixed(3)+'%';}
+/* the play bar follows the Colour setting. Bins are by time along the run, matching where you scrub to.
+   Voices: height = words spoken, coloured by whoever speaks most there. Spheres: height = conversations, coloured by
+   the most-tagged sphere. Heat: height and colour = how many conversations crowd into that stretch. */
+const heatCol=x=>{x=Math.max(0,Math.min(1,x));const st=[[.35,[90,20,30]],[.6,[230,70,40]],[.85,[255,170,60]],[1,[255,240,200]]];let a=[0,[40,10,30]];
+  for(const b of st){if(x<=b[0]){const f=(x-a[0])/(b[0]-a[0]);return `rgb(${a[1].map((c,i)=>Math.round(c+(b[1][i]-c)*f)).join(',')})`;}a=b;}return 'rgb(255,240,200)';};
 function drawDensity(){const cv=$('#cb-density'),r=cv.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);
   cv.width=Math.max(1,Math.round(r.width*dpr));cv.height=Math.max(1,Math.round(r.height*dpr));
-  const g=cv.getContext('2d'),bins=Math.max(24,Math.min(160,Math.round(r.width/6))),d=C.density(D,S.idx,bins);let mx=1;for(const x of d.count)if(x>mx)mx=x;
-  g.clearRect(0,0,cv.width,cv.height);const bw=cv.width/bins,h=cv.height-12*dpr;
-  for(let b=0;b<bins;b++){if(!d.count[b])continue;const bh=Math.max(2*dpr,Math.sqrt(d.count[b]/mx)*h);g.fillStyle=d.sph[b]>=0?SPH_COL[d.sph[b]]:'#AEBACB';g.globalAlpha=.8;
+  const g=cv.getContext('2d'),bins=Math.max(24,Math.min(160,Math.round(r.width/6))),T=S.starts[S.n]||1,mode=SET.colour;
+  const cnt=new Float64Array(bins),words=new Float64Array(bins),sph=Array.from({length:bins},()=>new Float64Array(7)),who=Array.from({length:bins},()=>new Map());
+  for(let k=0;k<S.n;k++){const b=Math.min(bins-1,Math.floor(S.starts[k]/T*bins)),s=D.spans[S.idx[k]];cnt[b]++;words[b]+=s[4];
+    if(s[7])for(let j=0;j<7;j++)sph[b][j]+=s[7][j];if(s[0]>=0)who[b].set(s[0],(who[b].get(s[0])||0)+s[4]);}
+  const val=mode==='voices'?words:cnt;let mx=1;for(const x of val)if(x>mx)mx=x;
+  g.clearRect(0,0,cv.width,cv.height);const bw=cv.width/bins,h=cv.height-12*dpr;g.globalAlpha=.85;
+  for(let b=0;b<bins;b++){if(!cnt[b])continue;const f=val[b]/mx,bh=Math.max(2*dpr,Math.sqrt(f)*h);
+    if(mode==='voices'){let top=-1,tw=-1;for(const [v,w] of who[b])if(w>tw){tw=w;top=v;}g.fillStyle=top>=0?(ROLE_COL[V[top].r]||ROLE_COL.support):'#AEBACB';}
+    else if(mode==='heat')g.fillStyle=heatCol(f);
+    else{const j=window.SPHERES_LOGIC.main(D,sph[b]);g.fillStyle=j>=0?SPH_COL[j]:'#AEBACB';}
     g.fillRect(b*bw+.5*dpr,h-bh,Math.max(1,bw-1*dpr),bh);}
+  g.globalAlpha=1;
   const tk=C.ticks(D,S.idx),every=Math.max(1,Math.ceil(tk.length/Math.max(1,r.width/70)));
   $('#cb-ticks').innerHTML=tk.filter((x,j)=>j%every===0).map(x=>`<span style="left:${(100*S.starts[x.k]/S.starts[S.n]).toFixed(2)}%">${x.label}</span>`).join('');}
 addEventListener('resize',()=>{if(S)drawDensity();});
@@ -359,7 +374,7 @@ function setOpt(k,v){if(!S)return;
   if(k==='speed'){S.speed=+v;}
   else if(k==='cap'){SET.cap=+v;S.capKey='';}
   else if(k==='arr'){if(v==='gather'&&!gatherOK())return;SET.arr=v;}
-  else if(k==='colour'){SET.colour=v;R.setColourMode(v);}
+  else if(k==='colour'){SET.colour=v;R.setColourMode(v);drawDensity();}
   else if(k==='camera'){SET.camera=v;S.cam=v;camInit();$('#cine-auto').classList.remove('on');}
   else if(k==='filters'){const old=SET.filters;SET.filters=v;
     /* carry the current speech (not its position) into the new list, and keep pause, camera and gather as they are */
